@@ -87,16 +87,19 @@ class ProductApiIntegrationTest {
     }
 
     @Test
-    void 목록_8건_종신4종만_subscribable_비종신은_TERM() throws Exception {
+    void 목록_9건_종신4종만_subscribable_비종신과_당뇨안심은_TERM() throws Exception {
         mvc.perform(get("/api/products"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(8)))
+                .andExpect(jsonPath("$", hasSize(9)))
                 .andExpect(jsonPath("$[?(@.subscribable == true)]", hasSize(4)))
                 .andExpect(jsonPath("$[?(@.productCode == '4008300')].subscribable").value(true))
                 .andExpect(jsonPath("$[?(@.productCode == '4008600')].subscribable").value(true))
                 .andExpect(jsonPath("$[?(@.productCode == '4008400')].insureType").value("WHOLE_LIFE"))
                 .andExpect(jsonPath("$[?(@.productCode == '4008700')].subscribable").value(false))
-                .andExpect(jsonPath("$[?(@.productCode == '4008700')].insureType").value("TERM"));
+                .andExpect(jsonPath("$[?(@.productCode == '4008700')].insureType").value("TERM"))
+                // 당뇨안심(2026-11-28 추가): 80·90·100세 만기라 TERM, 시뮬레이션·가입 대상 아님
+                .andExpect(jsonPath("$[?(@.productCode == '4007200')].subscribable").value(false))
+                .andExpect(jsonPath("$[?(@.productCode == '4007200')].insureType").value("TERM"));
     }
 
     @Test

@@ -29,7 +29,8 @@ import static org.mockito.Mockito.when;
         "ingest.service-key=test-key",
         "ingest.call-interval-ms=0",
         "ingest.premium.age-min=30",
-        "ingest.premium.age-max=30"
+        "ingest.premium.age-max=30",
+        "ingest.product-queries[0]=하나로"
 })
 @Testcontainers
 class IngestServiceIntegrationTest {

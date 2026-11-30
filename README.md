@@ -30,18 +30,24 @@ docker compose exec -T postgres psql -U insurance -d insurance -v ON_ERROR_STOP=
 
 - 빈 테이블에만 복원할 것 (중복 복원 시 PK 충돌로 멈추는 것이 정상)
 - 완전 초기화 후 재시도: `docker compose down -v && docker compose up -d` (**로컬 데이터 전부 삭제** 주의)
-- 복원 결과: product 8 / product_version 8 / premium_rate 5,352 / coverage 20
-- reference_seed 복원 결과: disclosed_rate 90 / loan_rate_spread 1 / surrender_example_set 4 / surrender_example 36 / policy_clause 16
+- 복원 결과: product 9 / product_version 9 / premium_rate 6,456 / coverage 28 (하나로OK 8종 + 당뇨안심, 2026-11-28 적재본)
+- reference_seed 복원 결과: disclosed_rate 90 / loan_rate_spread 1 / surrender_example_set 5 / surrender_example 44 / policy_clause 16 / sum_insured_limit 2
 
 ### B. 직접 적재 (선택 — API 키 필요, 일일 호출 한도 주의)
 
 ```bash
-./gradlew bootRun                              # product가 비어 있으면 적재 후 종료
+./gradlew bootRun                              # product가 비어 있으면 적재. 적재 후에도 서버는 계속 실행됨 → Ctrl+C로 종료
 ./gradlew bootRun --args='--ingest.force=true' # 강제 재적재 (행 수는 그대로여야 함 = 멱등)
 ```
 
 마지막에 `[적재 리포트]`가 출력되고 같은 내용이 `ingest_log.message`에 남는다.
-1회 적재 호출 수: 약관 1 + 보험료 142(나이 0~70 × 성별 2) + 보장 1 ≈ **144회**.
+
+적재가 `HTTP connect timed out`으로 멈추면 네트워크의 IPv4/IPv6 경로 문제일 수 있다. Java는 IPv4를 먼저 쓰고 curl은 자동으로 다른 쪽을 시도해서, curl은 되는데 앱만 실패하는 경우가 있다 (2026-11-28, 특정 와이파이에서 IPv4만 막힘).
+```bash
+curl -4 -s -o /dev/null -m 15 -w "IPv4 %{http_code}\n" https://apis.data.go.kr/1721301/KrpostInsuranceTermsView/InsuranceTerms   # 000이면 IPv4 막힘
+JAVA_TOOL_OPTIONS="-Djava.net.preferIPv6Addresses=true" ./gradlew bootRun --args='--ingest.force=true'
+```
+1회 적재 호출 수: 적재 대상 상품명(`ingest.product-queries`)마다 약관 1 + 보험료 142(나이 0~70 × 성별 2) + 보장 1 ≈ **144회**. 상품명 2개(하나로·당뇨안심)면 약 288회.
 
 ```
 API 원문 ─▶ raw_api_response (호출마다 저장)

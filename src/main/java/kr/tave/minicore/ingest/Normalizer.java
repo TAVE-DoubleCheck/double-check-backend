@@ -115,6 +115,13 @@ public final class Normalizer {
         return Integer.parseInt(s);
     }
 
+    private static final Pattern BENEFIT_MARKER = Pattern.compile("^[■□●○◆◇▶]");
+
+    /** 원본 급부명이 ■ 같은 머리 기호로 시작하는지 (= 새 급부의 시작). 앞 공백은 무시 */
+    public static boolean startsWithBenefitMarker(String raw) {
+        return BENEFIT_MARKER.matcher(strip(raw)).find();
+    }
+
     /** 보장 API 급부명: "■ 사망보험금" → "사망보험금" */
     public static String benefitName(String raw) {
         return strip(raw).replaceFirst("^[■□●○◆◇▶\\s]+", "").trim();
