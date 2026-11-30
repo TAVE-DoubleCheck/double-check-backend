@@ -191,6 +191,11 @@ V9는 보험료 입금·보험금 출금 ledger와 DB 보호 규칙을 추가한
 별도 HTTP API는 없다. 테스트용 TRUNCATE는 허용한다. 실행 계정 권한 및 서비스 연동 기준은
 [ledger 스키마](docs/ledger-schema.md)를 참고한다.
 
+`LedgerReconciliationService.reconcile(throughDate)`는 기준일까지의 원본과 ledger를 비교한다.
+누락 및 계약·금액·날짜·상태·종류 불일치를 반환하며 자동 수정하지 않는다.
+하루 업무 처리의 마지막 단계에서는 이상 발견 시 해당 날짜 전체를 롤백한다.
+범위와 연동 방식은 [장부 대사](docs/ledger-reconciliation.md)를 참고한다.
+
 ## 7. 마이그레이션
 
 | 파일 | 내용 |
