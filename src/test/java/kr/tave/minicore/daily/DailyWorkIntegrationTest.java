@@ -30,7 +30,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
-@SpringBootTest(properties = "ingest.run-on-startup=false")
+// 계약 네 단계는 테스트 빈으로 대체하고, 장부 대사는 실제 단계를 사용한다.
+@SpringBootTest(properties = {"ingest.run-on-startup=false", "daily.contract-steps.enabled=false"})
 @Import(DailyWorkIntegrationTest.Steps.class)
 @Testcontainers
 class DailyWorkIntegrationTest {

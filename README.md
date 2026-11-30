@@ -66,6 +66,13 @@ API 원문 ─▶ raw_api_response (호출마다 저장)
 | `IngestServiceIntegrationTest` | Testcontainers PostgreSQL에서 전체 적재 2회 → 행 수 동일, 실패 시 롤백 + 원문 보관 |
 | `SanityCheckIntegrationTest` | seed(product + reference) 복원 후 `checks/` 검증 5종이 위반 0행인지 |
 | `ProductApiIntegrationTest` | seed 위에서 API 3개: 목록·상세·quote 정상/멱등/버전 고정 + 실패 응답 코드 |
+| `JwtProviderTest` | 토큰 발급·검증, 만료·다른 키·내용 변조 거부, 짧은 서명 키 기동 실패 |
+| `AuthApiIntegrationTest` | 회원가입(BCrypt 저장·중복 409·형식 400) → 로그인 → 내 정보, 401·403, 직원 계정 자동 생성, 상품 조회 공개 |
+| `ContractApplyIntegrationTest` | seed 위에서 보험료 계산 → 가입: 계약·이력·1회차 청구서 함께 저장, 80세납 플랜 저장, 보험료 불일치 409(저장 없음), 400·401·403 |
+| `ContractQueryIntegrationTest` | 내 계약만 목록, 상세 스냅샷·다음 청구서, 청구서·이력 순서, 남의 계약 404, 직원 조회, 401 |
+| `PremiumScheduleTest` | 납입기일(말일 계약 포함)·유예 마감(다다음 달 말일)·실효일 |
+| `PaymentApiIntegrationTest` | 1회차 납부 → 계약 성립 + 장부, 이중 납부 409, 남의 청구서 404, 마감·회차 순서 409, 마지막 회차 납입완료, 자동이체 설정 |
+| `ContractDailyStepsIntegrationTest` | 청구서 발행(중복 없음·말일), 자동이체 납부, 미납 → 실효(유예 마감 다음 날), 1회차 미납 불성립, 하루씩 돌린 실효일 = 예상 실효일 |
 
 ### 맥(Apple Silicon)에서 통합 테스트가 Docker를 못 찾을 때
 
@@ -129,15 +136,24 @@ docker compose exec -T postgres psql -U insurance -d insurance -f - < checks/01_
 
 | HTTP | code | 언제 |
 |---|---|---|
-| 401 | `UNAUTHORIZED` | 시스템 날짜 조회 시 로그인 인증 정보 없음 |
+| 401 | `UNAUTHORIZED` | 로그인이 필요한 주소에 토큰 없음·만료·위조 |
+| 401 | `INVALID_CREDENTIALS` | 로그인 시 이메일 또는 비밀번호가 틀림 (둘을 구분하지 않음) |
+| 403 | `FORBIDDEN` | 고객이 직원 전용 주소(`/api/admin/**`) 호출 |
+| 409 | `EMAIL_ALREADY_EXISTS` | 이미 가입된 이메일 (대소문자 무시) |
+| 404 | `BILL_NOT_FOUND` | 없는 청구서·남의 청구서 |
+| 409 | `BILL_ALREADY_PAID` | 이미 낸 청구서를 다시 납부 |
+| 409 | `BILL_NOT_PAYABLE` | 앞 회차 미납·납부 마감 지남·계약 상태 때문에 낼 수 없음 |
+| 409 | `QUOTE_CHANGED` | 가입 신청 시 화면에서 본 상품 버전·월 보험료가 서버 재계산 결과와 다름 |
 | 400 | `VALIDATION_ERROR` | 필수값 누락, 날짜·형식 오류 |
 | 400 | `AMOUNT_NOT_UNIT_MULTIPLE` | 가입금액이 기준단위금액(1,000만 원) 배수가 아님 |
 | 400 | `AMOUNT_OUT_OF_RANGE` | 가입금액이 설정 범위(1,000만~1억) 밖 |
 | 400 | `BIRTH_DATE_IN_FUTURE` | 생년월일이 계약일 이후 |
 | 404 | `PRODUCT_NOT_FOUND` | 상품코드 없음 |
+| 404 | `CONTRACT_NOT_FOUND` | 계약 없음 또는 내 계약이 아님 |
 | 409 | `NO_EFFECTIVE_VERSION` | 오늘 유효한 상품 버전 없음 |
 | 409 | `PRODUCT_NOT_SUBSCRIBABLE` | 1단계 가입 불가 상품 (비종신 4종) |
 | 409 | `RATE_NOT_FOUND` | 요율표에 조합 없음 (메시지에 나이 범위 힌트 포함) |
+| 409 | `INVALID_CONTRACT_STATUS` | 지금 계약 상태에서 할 수 없는 변경 (예: 실효 계약을 납입면제로) → `docs/contract-status.md` |
 
 ### 단순화 (코드 주석과 동일 — 해소되면 양쪽 모두 갱신)
 
@@ -151,6 +167,39 @@ docker compose exec -T postgres psql -U insurance -d insurance -f - < checks/01_
 | 가입나이 범위 | 요율표 존재 여부로 판단 | 약관에 최저·최고 나이 없음 |
 | 보험나이 | 약관 제23조② 산식 | 확정. 안건 5에서 추인 예정 |
 | ClockService | 임시 JDBC 구현 (`clock/`) | BE D가 확정하면 교체 |
+
+## 로그인 API
+
+JWT 방식. 로그인 응답의 `accessToken`을 요청마다 `Authorization: Bearer {accessToken}` 헤더로 보낸다.
+Swagger에서는 오른쪽 위 **Authorize** 버튼에 토큰을 붙여 넣는다. 자세한 규칙·사용법은 **`docs/auth.md`**.
+
+| Method | Endpoint | 로그인 | 내용 |
+|---|---|---|---|
+| POST | `/api/auth/signup` | 불필요 | 고객 회원가입 (email, password, name, birthDate, sex) → 201 |
+| POST | `/api/auth/login` | 불필요 | 로그인 → `accessToken`, `expiresIn`(초), `user` |
+| POST | `/api/auth/logout` | 필요 | 204. 서버 저장 정보가 없어 프론트가 토큰을 지우면 끝 |
+| GET | `/api/auth/me` | 필요 | 내 정보 |
+
+- 공개 주소: 회원가입·로그인, `GET /api/products/**`, Swagger, `/actuator/health`. 직원 전용: `/api/admin/**`. 그 외는 로그인 필요
+- 직원 계정은 앱 기동 시 자동 생성 (기본 `admin@doublecheck.local` / `admin1234!`, `.env`의 `ADMIN_EMAIL`·`ADMIN_PASSWORD`로 변경)
+
+## 계약 API (가입 신청·조회)
+
+| Method | Endpoint | 로그인 | 내용 |
+|---|---|---|---|
+| POST | `/api/contracts` | 고객 | 보험료 계산 결과(`expectedVersionId`·`expectedMonthlyPremium`)와 함께 신청 → 청약(PENDING) 계약 + 1회차 청구서. 201 |
+| GET | `/api/contracts` | 고객 | 내 계약 목록 (상품명, 상태, 납입 회차 `paidInstallments / totalInstallments`) |
+| GET | `/api/contracts/{id}` | 고객·직원 | 상세: 가입 시점 스냅샷 + 현재 상태 + 다음에 낼 청구서(`nextBill`) |
+| GET | `/api/contracts/{id}/bills` | 고객·직원 | 청구서 전체 (1회차부터) |
+| GET | `/api/contracts/{id}/history` | 고객·직원 | 상태 이력 (오래된 순) |
+| PUT | `/api/contracts/{id}/auto-debit` | 고객 | 자동이체 켜기/끄기 `{ "enabled": true }` |
+| POST | `/api/bills/{billId}/pay` | 고객 | 보험료 납부. 1회차면 계약 성립, 마지막 회차면 납입완료. 장부 입금 기록 |
+
+고객은 자기 계약만 본다. 남의 계약은 있어도 404 `CONTRACT_NOT_FOUND`. 직원은 모든 계약 조회 가능.
+납부 규칙·매일 작업 단계(청구서 발행·자동이체·실효·불성립)는 **`docs/contract-payment.md`**.
+
+생년월일·성별은 회원 정보를 쓰고, 서버가 보험료를 다시 계산해 화면 값과 다르면 409 `QUOTE_CHANGED`.
+1회차를 낸 날이 계약일 = 보장 시작일. 자세한 건 **`docs/contract-api.md`**.
 
 ## 시스템 날짜 API
 

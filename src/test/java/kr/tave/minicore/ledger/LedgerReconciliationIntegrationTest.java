@@ -31,7 +31,7 @@ import java.util.function.Consumer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@SpringBootTest(properties = "ingest.run-on-startup=false")
+@SpringBootTest(properties = {"ingest.run-on-startup=false", "daily.contract-steps.enabled=false"})
 @Import(LedgerReconciliationIntegrationTest.Steps.class)
 @Testcontainers
 @Transactional
