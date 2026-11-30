@@ -16,13 +16,16 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 적재 1회 실행.
  *
- *  1) 수집: 약관 1회 → 보험료 (나이 × 성별) → 보장 (페이지 반복). 호출마다 원문을 raw_api_response에 저장
+ *  1) 수집: 적재 대상 상품명(ingest.product-queries)마다 약관 1회 → 보험료 (나이 × 성별) → 보장 (페이지 반복).
+ *     호출마다 원문을 raw_api_response에 저장. 상품명 검색 결과가 겹치면 같은 행은 1번만 쓴다
  *  2) 계획: IngestPlanner가 변환·매핑·검증 (실패 시 DB 변경 없음)
  *  3) 쓰기: IngestWriter가 한 트랜잭션으로 upsert
  *  4) 기록: ingest_log에 API별 SUCCESS/FAILED, 호출 수, 행 수, 리포트
@@ -53,6 +56,9 @@ public class IngestService {
     public WriteResult run() {
         if (props.serviceKey() == null || props.serviceKey().isBlank()) {
             throw new IllegalStateException("인증키 없음: .env의 DATA_GO_KR_SERVICE_KEY에 Decoding 키를 넣으세요");
+        }
+        if (props.productQueries().isEmpty()) {
+            throw new IllegalStateException("적재 대상 없음: ingest.product-queries에 상품명(부분 검색어)을 넣으세요");
         }
         LocalDate businessDate = repo.businessDate();
         log.info("적재 시작 (업무 기준일 {})", businessDate);
@@ -93,56 +99,74 @@ public class IngestService {
     }
 
     private List<TermsItem> fetchTerms(long logId, Map<String, Integer> calls) {
-        Map<String, String> params = merge(props.terms().params());
-        String body = call(TERMS, logId, props.terms().url(), params, calls);
-        Page<TermsItem> page = parser.parseTerms(body);
-        checkNotTruncated(TERMS, page);
-        if (page.items().isEmpty()) {
-            throw new IllegalStateException("약관 API 결과 0건: 파라미터(ingest.terms.params) 확인 필요");
+        Set<TermsItem> all = new LinkedHashSet<>();
+        for (String query : props.productQueries()) {
+            Map<String, String> params = new LinkedHashMap<>(props.terms().params());
+            params.put("GDS_NM", query);
+            Page<TermsItem> page = parser.parseTerms(call(TERMS, logId, props.terms().url(), merge(params), calls));
+            checkNotTruncated(TERMS, page);
+            if (page.items().isEmpty()) {
+                throw new IllegalStateException("약관 API 결과 0건: 상품명 '" + query + "' (ingest.product-queries) 확인 필요");
+            }
+            all.addAll(page.items());
         }
-        log.info("약관 {}건", page.items().size());
-        return page.items();
+        log.info("약관 {}건 (검색어 {})", all.size(), props.productQueries());
+        return new ArrayList<>(all);
     }
 
     private List<PremiumItem> fetchPremiums(long logId, Map<String, Integer> calls, List<Integer> emptyAges) {
         IngestProperties.Premium p = props.premium();
-        List<PremiumItem> all = new ArrayList<>();
+        // 검색어가 겹쳐 같은 행이 두 번 오면 1번만 남긴다 (IngestPlanner는 같은 요율 키 중복을 오류로 본다)
+        Set<PremiumItem> all = new LinkedHashSet<>();
         for (int age = p.ageMin(); age <= p.ageMax(); age++) {
             int rowsForAge = 0;
-            for (String sex : List.of("M", "W")) {
-                Map<String, String> params = merge(Map.of(
-                        "GDS_NM", p.productNameQuery(),
-                        "JOIN_AGE_S4", String.valueOf(age),
-                        "SEX_S1", sex));
-                Page<PremiumItem> page = parser.parsePremium(call(PREMIUM, logId, p.url(), params, calls));
-                checkNotTruncated(PREMIUM, page);
-                all.addAll(page.items());
-                rowsForAge += page.items().size();
+            for (String query : props.productQueries()) {
+                for (String sex : List.of("M", "W")) {
+                    Map<String, String> params = merge(Map.of(
+                            "GDS_NM", query,
+                            "JOIN_AGE_S4", String.valueOf(age),
+                            "SEX_S1", sex));
+                    Page<PremiumItem> page = parser.parsePremium(call(PREMIUM, logId, p.url(), params, calls));
+                    checkNotTruncated(PREMIUM, page);
+                    all.addAll(page.items());
+                    rowsForAge += page.items().size();
+                }
             }
             if (rowsForAge == 0) {
                 emptyAges.add(age);
             }
         }
         log.info("보험료 {}행 (호출 {}회)", all.size(), calls.get(PREMIUM));
-        return all;
+        return new ArrayList<>(all);
     }
 
     private List<CoverageLine> fetchCoverage(long logId, Map<String, Integer> calls) {
         IngestProperties.Coverage c = props.coverage();
-        List<CoverageLine> all = new ArrayList<>();
+        Set<CoverageLine> all = new LinkedHashSet<>();
+        for (String query : props.productQueries()) {
+            all.addAll(fetchCoverageFor(query, c, logId, calls));
+        }
+        log.info("보장 {}줄 (검색어 {})", all.size(), props.productQueries());
+        return new ArrayList<>(all);
+    }
+
+    private List<CoverageLine> fetchCoverageFor(String query, IngestProperties.Coverage c, long logId,
+                                                Map<String, Integer> calls) {
+        List<CoverageLine> lines = new ArrayList<>();
         for (int pageNo = 1; pageNo <= c.maxPages(); pageNo++) {
             Map<String, String> params = new LinkedHashMap<>(c.params());
+            params.put("INSU_NM", query);
             params.put("numOfRows", String.valueOf(c.pageSize()));
             params.put("pageNo", String.valueOf(pageNo));
             Page<CoverageLine> page = parser.parseCoverage(call(COVERAGE, logId, c.url(), merge(params), calls));
-            all.addAll(page.items());
+            lines.addAll(page.items());
             // totalCount는 믿지 않는다(실제 응답에서 페이지 크기와 같게 옴). 덜 찬 페이지 = 마지막 페이지
             if (page.items().size() < c.pageSize()) {
-                log.info("보장 {}줄 ({}페이지)", all.size(), pageNo);
-                return all;
+                return lines;
             }
         }
-        throw new IllegalStateException("보장 API가 " + c.maxPages() + "페이지를 넘음: max-pages를 늘리거나 상품 필터 파라미터 확인");
+        throw new IllegalStateException("보장 API가 " + c.maxPages() + "페이지를 넘음 (검색어 '" + query
+                + "'): max-pages를 늘리거나 상품 필터 파라미터 확인");
     }
 
     private String call(String api, long logId, String url, Map<String, String> params, Map<String, Integer> calls) {

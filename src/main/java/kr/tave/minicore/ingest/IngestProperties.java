@@ -3,6 +3,7 @@ package kr.tave.minicore.ingest;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
+import java.util.List;
 import java.util.Map;
 
 /** application.yml의 ingest.* 설정 */
@@ -11,6 +12,7 @@ public record IngestProperties(
         @DefaultValue("true") boolean runOnStartup,
         @DefaultValue("false") boolean force,
         String serviceKey,
+        List<String> productQueries,
         @DefaultValue("100") long callIntervalMs,
         Map<String, String> commonParams,
         Terms terms,
@@ -20,6 +22,7 @@ public record IngestProperties(
 ) {
     public IngestProperties {
         commonParams = commonParams == null ? Map.of() : commonParams;
+        productQueries = productQueries == null ? List.of() : List.copyOf(productQueries);
         coverageNameMap = coverageNameMap == null ? Map.of() : coverageNameMap;
     }
 
@@ -29,7 +32,7 @@ public record IngestProperties(
         }
     }
 
-    public record Premium(String url, String productNameQuery,
+    public record Premium(String url,
                           @DefaultValue("0") int ageMin, @DefaultValue("80") int ageMax) {
     }
 

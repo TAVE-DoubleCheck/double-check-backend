@@ -20,11 +20,22 @@ import java.util.Map;
  *   5  ""              |   여러 신체부위의 …             ← 같은 문단 이어짐
  *   6  ""              |   차회 이후의 보험료 납입을 …
  *
+ * 당뇨안심 2504에서 추가로 본 패턴 (2026-11-28, fixtures/coverage_diabetes_real.json)
+ *   7  ■ 당뇨병(당화혈색소     | 보험기간 중 … “당뇨병(당화혈색소 6.5%이상)”으로   ← 급부명이 두 줄로 나뉨
+ *   8    6.5%이상)진단보험금  | 진단이 확정되었을 때 …                             ← ■ 없이 이어지는 급부명
+ *  13  ■ 인슐린치료보험금     | 보험기간 중 “인슐린치료”를 받았을 때
+ *  …
+ *  17  ""                    | * 보험료 납입기간 중 …   ← 빈 줄 없이 바로 '*' 부가조건
+ *
  * 규칙
  *   - 급부명이 있는 줄 → 새 문단 (해당 급부)
+ *     단, 열린 문단의 급부명에 닫히지 않은 '(' 가 있고 이 줄의 급부명이 ■ 없이 시작하면
+ *     → 급부명이 줄바꿈된 것: 급부명을 공백 1칸으로 이어 붙이고 같은 문단을 계속한다
  *   - 급부명·문구 모두 빈 줄 → 문단 종료
  *   - "(…)" 형태 급부명 + 빈 문구 → 섹션 머리말, 문단 종료
  *   - 급부명 없는 줄로 문단이 시작되면 → 직전 급부 소속. '*'로 시작하면 is_note
+ *   - 문단 중간이라도 급부명 없이 '*'로 시작하는 줄 → 지금 문단을 닫고 직전 급부의 is_note 문단 시작
+ *     (빈 줄이 없어도 부가조건을 본문에 섞지 않기 위해)
  *   - 문단 안의 줄은 앞뒤 공백 제거 후 공백 1칸으로 연결
  */
 public final class CoverageMerger {
@@ -68,6 +79,7 @@ public final class CoverageMerger {
         Builder open = null;
 
         for (CoverageLine line : sorted) {
+            String rawName = line.bnfiNm() == null ? "" : line.bnfiNm().strip();
             String name = Normalizer.benefitName(line.bnfiNm());
             String text = line.sntcCn() == null ? "" : line.sntcCn().strip();
 
@@ -80,6 +92,13 @@ public final class CoverageMerger {
                 currentBenefit = null;
                 continue;
             }
+            if (!name.isEmpty() && open != null && !open.note
+                    && hasUnclosedParen(open.benefit) && !Normalizer.startsWithBenefitMarker(rawName)) {
+                open = open.renamed(open.benefit + " " + name);             // 줄바꿈된 급부명
+                currentBenefit = open.benefit;
+                open.append(text);
+                continue;
+            }
             if (!name.isEmpty()) {                                        // 새 급부
                 open = flush(open, out);
                 currentBenefit = name;
@@ -88,6 +107,9 @@ public final class CoverageMerger {
                 continue;
             }
             // 급부명 없는 문구 줄
+            if (open != null && text.startsWith("*")) {                  // 문단 중간의 부가조건
+                open = flush(open, out);
+            }
             if (open == null) {
                 if (currentBenefit == null) {
                     throw new IllegalStateException("소속 급부를 알 수 없는 문구: " + insuNm + " line " + line.lineNo());
@@ -101,6 +123,19 @@ public final class CoverageMerger {
         }
         flush(open, out);
         return out;
+    }
+
+    /** '(' 가 ')' 보다 많으면 급부명이 다음 줄로 이어진다 */
+    static boolean hasUnclosedParen(String s) {
+        int depth = 0;
+        for (char c : s.toCharArray()) {
+            if (c == '(') {
+                depth++;
+            } else if (c == ')') {
+                depth--;
+            }
+        }
+        return depth > 0;
     }
 
     private static void checkNoDuplicateLineNo(List<CoverageLine> sorted) {
@@ -133,6 +168,13 @@ public final class CoverageMerger {
             this.startLine = startLine;
             this.benefit = benefit;
             this.note = note;
+        }
+
+        /** 급부명만 바꾼 같은 문단 (시작 줄·지금까지의 문구 유지) */
+        Builder renamed(String newBenefit) {
+            Builder b = new Builder(insuNm, from, startLine, newBenefit, note);
+            b.text.append(text);
+            return b;
         }
 
         void append(String s) {
