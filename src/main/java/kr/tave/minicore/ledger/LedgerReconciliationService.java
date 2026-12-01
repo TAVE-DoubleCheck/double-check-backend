@@ -76,8 +76,17 @@ public class LedgerReconciliationService {
         List<?> rows = entityManager.createNativeQuery(RECONCILE_SQL, Tuple.class)
                 .setParameter("throughDate", throughDate).getResultList();
         List<ReconciliationIssue> issues = rows.stream().map(row -> toIssue((Tuple) row)).toList();
-        return new ReconciliationResult(throughDate, issues);
+        Tuple totals = (Tuple) entityManager.createNativeQuery(TOTALS_SQL, Tuple.class)
+                .setParameter("throughDate", throughDate).getSingleResult();
+        return new ReconciliationResult(throughDate, number(totals, "premium_in_total"),
+                number(totals, "claim_out_total"), issues);
     }
+
+    private static final String TOTALS_SQL = """
+            SELECT coalesce(sum(amount) FILTER (WHERE type = 'PREMIUM_IN'), 0) AS premium_in_total,
+                   coalesce(sum(amount) FILTER (WHERE type = 'CLAIM_OUT'), 0) AS claim_out_total
+            FROM ledger WHERE occurred_on <= :throughDate
+            """;
 
     private ReconciliationIssue toIssue(Tuple row) {
         return new ReconciliationIssue(

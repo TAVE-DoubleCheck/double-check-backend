@@ -252,6 +252,16 @@ V9는 보험료 입금·보험금 출금 ledger와 DB 보호 규칙을 추가한
 `LedgerReconciliationService.reconcile(throughDate)`는 기준일까지의 원본과 ledger를 비교한다.
 누락 및 계약·금액·날짜·상태·종류 불일치를 반환하며 자동 수정하지 않는다.
 하루 업무 처리의 마지막 단계에서는 이상 발견 시 해당 날짜 전체를 롤백한다.
+검사 결과는 V11 `reconciliation_run`·`reconciliation_issue`에 저장하며, 실패 기록은 롤백과 별도로 남는다.
+
+| Method | Endpoint | 권한 | 설명 |
+|---|---|---|---|
+| GET | `/api/admin/reconciliation` | 직원 | 최신 검사 결과 요약 (입금·출금 합, 잔액, 불일치 건수, 항목별 통과 여부) |
+| POST | `/api/admin/reconciliation/run` | 직원 | 현재 업무 날짜 기준 수동 검사. 장부는 수정하지 않음 |
+| GET | `/api/admin/reconciliation/runs` | 직원 | 검사 실행 이력 (DAILY·MANUAL) |
+| GET | `/api/admin/reconciliation/runs/{runId}/mismatches` | 직원 | 해당 검사의 불일치 목록 (기대값·실제값) |
+| GET | `/api/admin/reconciliation/contracts` | 직원 | 계약별 납입 완료 청구서 합 vs ledger 입금 합 (`onlyMismatch=true`) |
+
 범위와 연동 방식은 [장부 대사](docs/ledger-reconciliation.md)를 참고한다.
 
 ## 7. 마이그레이션
@@ -262,6 +272,7 @@ V9는 보험료 입금·보험금 출금 ledger와 DB 보호 규칙을 추가한
 | `V2__system_clock.sql` | system_clock (1행, 앞으로만 이동) |
 | `V3__coverage_paragraph.sql` | coverage를 문단 단위로 변경 (source_line_no, is_note) |
 | `V9__ledger_schema.sql` | ledger 및 원본 일치·중복·수정·삭제 방지 규칙 |
+| `V11__reconciliation_result.sql` | 장부 검사 실행 기록(reconciliation_run)·불일치 상세(reconciliation_issue) |
 
 **이미 적용된 V 파일은 수정하지 않는다.** 바꾸려면 새 V 파일을 추가한다 (체크섬 불일치로 기동 실패).
 
