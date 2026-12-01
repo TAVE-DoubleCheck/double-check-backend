@@ -188,7 +188,7 @@ Swagger에서는 오른쪽 위 **Authorize** 버튼에 토큰을 붙여 넣는�
 
 - 공개 주소: 회원가입·로그인, `GET /api/products/**`, `GET /api/simulator/**`, `POST /api/recommendations`, Swagger, `/actuator/health`. 직원 전용: `/api/admin/**`. 그 외는 로그인 필요
 - 공개 경로는 HTTP 메서드별로 구분한다. 추천 저장(`/api/me/recommendations`)과 찜은 로그인 필요하다.
-- 시뮬레이터·추천 경로의 공개 설정은 준비되어 있으며, 실제 API 구현·배포 여부와는 별개이다.
+- `GET /api/simulator/estimate`는 구현되어 있다. 추천 계산은 공개 경로만 준비되어 있으며 실제 구현은 별도이다.
 - 직원 계정은 앱 기동 시 자동 생성 (기본 `admin@doublecheck.local` / `admin1234!`, `.env`의 `ADMIN_EMAIL`·`ADMIN_PASSWORD`로 변경)
 
 ## 계약 API (가입 신청·조회)
@@ -248,6 +248,11 @@ V9는 보험료 입금·보험금 출금 ledger와 DB 보호 규칙을 추가한
 호출자의 트랜잭션이 필수이며, 원본의 완료 처리와 ledger 기록을 함께 커밋·롤백한다.
 별도 HTTP API는 없다. 테스트용 TRUNCATE는 허용한다. 실행 계정 권한 및 서비스 연동 기준은
 [ledger 스키마](docs/ledger-schema.md)를 참고한다.
+
+`LedgerReconciliationService.reconcile(throughDate)`는 기준일까지의 원본과 ledger를 비교한다.
+누락 및 계약·금액·날짜·상태·종류 불일치를 반환하며 자동 수정하지 않는다.
+하루 업무 처리의 마지막 단계에서는 이상 발견 시 해당 날짜 전체를 롤백한다.
+범위와 연동 방식은 [장부 대사](docs/ledger-reconciliation.md)를 참고한다.
 
 ## 7. 마이그레이션
 

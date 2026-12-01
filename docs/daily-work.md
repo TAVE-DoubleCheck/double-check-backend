@@ -6,8 +6,9 @@
 각 날짜에 청구서 발행 → 자동이체 → 미납·실효 → 만기 → 장부 대사를 실행한다.
 서버의 실제 날짜를 기준으로 실행하는 스케줄러가 아닌, 가상 업무 날짜를 이동하는 내부 서비스이다.
 
-이번 구현은 연결 구조이다. 실제 업무 로직, LedgerService, 외부 날짜 변경 API,
-관리자 인증 및 실행 이력 테이블은 포함하지 않는다. 새 Flyway 파일도 필요하지 않다.
+직원 시연·테스트용 내부 엔진이며, 고객의 미래 시점 예상 조회에서는 호출하지 않는다.
+청구·자동이체·실효·만기와 LedgerService·장부 대사가 구현되어 내부 엔진에 연결되어 있다.
+외부 날짜 변경 API와 실행 이력 테이블은 별도 작업이다.
 
 ## 담당 기능 연결
 
@@ -22,13 +23,16 @@
 | RECONCILIATION | 장부 대사 |
 
 BILLING·AUTO_DEBIT·LAPSE·MATURITY는 BE B가 구현했다 (`kr.tave.minicore.contract.batch`, `docs/contract-payment.md`).
-RECONCILIATION이 등록되면 날짜 이동을 실행할 수 있다.
+RECONCILIATION은 LedgerReconciliationStep으로 연결되어 내부 서비스에서 날짜 이동을 실행할 수 있다.
 
 빈 등록 순서와 관계없이 위 순서로 실행한다. 한 단계에 두 빈을 등록하면 기동에 실패한다.
 한 단계라도 구현이 없으면 날짜 이동 전에 실행을 거부한다. 로그만 남기고 성공하는 임시 빈은 두지 않는다.
-현재 실제 단계 구현이 없으므로 애플리케이션은 정상 기동하지만 날짜 이동은 실행할 수 없다.
-테스트에서만 다섯 단계를 대신하는 테스트 빈을 등록한다. 이때 실제 계약 단계 빈과 겹치지 않도록
-`daily.contract-steps.enabled=false`로 계약 단계 빈을 끈다.
+실제 LedgerReconciliationStep은 마지막에 기준일까지의 원본과 ledger를 검사한다.
+이상이 있으면 ReconciliationException을 전파해 날짜와 당일 업무를 함께 롤백한다.
+검사 범위와 반환 결과는 [장부 대사](ledger-reconciliation.md)를 참고한다.
+뼈대·실패 주입 테스트는 실제 계약 단계 빈과 겹치지 않도록
+`daily.contract-steps.enabled=false`로 네 단계를 끄고 테스트 빈으로 대체한다.
+DailyWorkContractIntegrationTest는 대체 없이 실제 다섯 단계를 함께 실행한다.
 
 각 단계는 전달받은 날짜를 사용한다. 같은 트랜잭션에서 `ClockService.today()`로 읽는 날짜도 같다.
 기존 서비스에 연결할 때는 기본 REQUIRED 또는 MANDATORY로 호출자의 트랜잭션에 참여한다.

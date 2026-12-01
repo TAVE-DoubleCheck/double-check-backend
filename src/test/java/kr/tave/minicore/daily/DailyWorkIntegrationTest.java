@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
-// 계약 단계(BILLING·AUTO_DEBIT·LAPSE·MATURITY) 실제 빈을 끄고 아래 테스트 빈 5개로 뼈대만 확인한다 (BE B 연결 후 추가)
+// 계약 네 단계는 테스트 빈으로 대체하고, 장부 대사는 실제 단계를 사용한다.
 @SpringBootTest(properties = {"ingest.run-on-startup=false", "daily.contract-steps.enabled=false"})
 @Import(DailyWorkIntegrationTest.Steps.class)
 @Testcontainers
@@ -63,7 +63,9 @@ class DailyWorkIntegrationTest {
         List<String> expected = new ArrayList<>();
         for (int day = 1; day <= 3; day++) {
             for (DailyWorkStage stage : DailyWorkStage.values()) {
-                expected.add(initial.plusDays(day) + ":" + stage);
+                if (stage != DailyWorkStage.RECONCILIATION) {
+                    expected.add(initial.plusDays(day) + ":" + stage);
+                }
             }
         }
         assertThat(records()).containsExactlyElementsOf(expected);
@@ -77,10 +79,10 @@ class DailyWorkIntegrationTest {
                 .isInstanceOfSatisfying(DailyWorkException.class,
                         failure -> assertThat(failure.failedDate()).isEqualTo(initial.plusDays(2)));
         assertThat(clock.today()).isEqualTo(initial.plusDays(1));
-        assertThat(records()).hasSize(5).allMatch(record -> record.startsWith(initial.plusDays(1).toString()));
+        assertThat(records()).hasSize(4).allMatch(record -> record.startsWith(initial.plusDays(1).toString()));
         probe.failureDate = null;
         service.advanceTo(initial.plusDays(3));
-        assertThat(records()).hasSize(15);
+        assertThat(records()).hasSize(12);
         assertThat(clock.today()).isEqualTo(initial.plusDays(3));
     }
 
@@ -151,7 +153,7 @@ class DailyWorkIntegrationTest {
             probe.release.countDown();
             assertThat(first.get(20, TimeUnit.SECONDS)).isEqualTo(target);
             assertThat(second.get(20, TimeUnit.SECONDS)).isEqualTo(target);
-            assertThat(records()).hasSize(5).doesNotHaveDuplicates();
+            assertThat(records()).hasSize(4).doesNotHaveDuplicates();
             assertThat(clock.today()).isEqualTo(target);
         } finally {
             probe.release.countDown();
@@ -207,7 +209,7 @@ class DailyWorkIntegrationTest {
     static class Steps {
         @Bean Probe probe(JdbcTemplate jdbc, ClockService clock) { return new Probe(jdbc, clock); }
         // 실행 순서와 반대로 등록해 빈 등록 순서에 의존하지 않음을 검증한다.
-        @Bean DailyWorkStep reconciliation(Probe p) { return p.step(DailyWorkStage.RECONCILIATION); }
+        // 장부 대사는 실제 LedgerReconciliationStep을 연결한다. 나머지 네 단계만 대체한다.
         @Bean DailyWorkStep maturity(Probe p) { return p.step(DailyWorkStage.MATURITY); }
         @Bean DailyWorkStep lapse(Probe p) { return p.step(DailyWorkStage.LAPSE); }
         @Bean DailyWorkStep autoDebit(Probe p) { return p.step(DailyWorkStage.AUTO_DEBIT); }
