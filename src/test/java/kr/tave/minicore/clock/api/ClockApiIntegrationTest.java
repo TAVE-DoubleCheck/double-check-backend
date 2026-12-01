@@ -40,15 +40,14 @@ class ClockApiIntegrationTest {
     @Autowired
     JdbcTemplate jdbc;
 
-    // 로그인 모듈 연결 후: MockMvc principal 대신 실제 JWT를 Authorization 헤더로 보낸다
     @Autowired
     JwtProvider jwtProvider;
 
     @Test
-    void authenticatedUserReadsDatabaseBusinessDateWithoutChangingIt() throws Exception {
+    void adminReadsDatabaseBusinessDateWithoutChangingIt() throws Exception {
         LocalDate businessDate = databaseDate();
 
-        mvc.perform(get("/api/clock").header(HttpHeaders.AUTHORIZATION, bearer(Role.CUSTOMER)))
+        mvc.perform(get("/api/admin/clock").header(HttpHeaders.AUTHORIZATION, bearer(Role.ADMIN)))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(content().json("{\"businessDate\":\"" + businessDate + "\"}", true))
@@ -62,20 +61,20 @@ class ClockApiIntegrationTest {
         LocalDate initial = databaseDate();
         LocalDate advanced = initial.plusYears(10);
 
-        mvc.perform(get("/api/clock").header(HttpHeaders.AUTHORIZATION, bearer(Role.ADMIN)))
+        mvc.perform(get("/api/admin/clock").header(HttpHeaders.AUTHORIZATION, bearer(Role.ADMIN)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.businessDate").value(initial.toString()));
 
         jdbc.update("UPDATE system_clock SET business_date = ? WHERE id = 1", advanced);
 
-        mvc.perform(get("/api/clock").header(HttpHeaders.AUTHORIZATION, bearer(Role.ADMIN)))
+        mvc.perform(get("/api/admin/clock").header(HttpHeaders.AUTHORIZATION, bearer(Role.ADMIN)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.businessDate").value(advanced.toString()));
     }
 
     @Test
     void anonymousRequestReturnsUnauthorizedInCommonErrorFormat() throws Exception {
-        mvc.perform(get("/api/clock"))
+        mvc.perform(get("/api/admin/clock"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
                 .andExpect(jsonPath("$.message").isNotEmpty());
@@ -83,9 +82,32 @@ class ClockApiIntegrationTest {
 
     @Test
     void unverifiedBearerHeaderDoesNotGrantAccess() throws Exception {
-        mvc.perform(get("/api/clock").header(HttpHeaders.AUTHORIZATION, "Bearer unverified-token"))
+        mvc.perform(get("/api/admin/clock").header(HttpHeaders.AUTHORIZATION, "Bearer unverified-token"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    void customerCannotReadStaffBusinessDate() throws Exception {
+        mvc.perform(get("/api/admin/clock").header(HttpHeaders.AUTHORIZATION, bearer(Role.CUSTOMER)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void previousCustomerRouteIsRemovedForBothRoles() throws Exception {
+        for (Role role : Role.values()) {
+            mvc.perform(get("/api/clock").header(HttpHeaders.AUTHORIZATION, bearer(role)))
+                    .andExpect(status().isNotFound());
+        }
+    }
+
+    @Test
+    void openApiOnlyDocumentsStaffClock() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/admin/clock'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/clock']").doesNotExist());
     }
 
     private String bearer(Role role) {

@@ -186,7 +186,9 @@ Swagger에서는 오른쪽 위 **Authorize** 버튼에 토큰을 붙여 넣는�
 | POST | `/api/auth/logout` | 필요 | 204. 서버 저장 정보가 없어 프론트가 토큰을 지우면 끝 |
 | GET | `/api/auth/me` | 필요 | 내 정보 |
 
-- 공개 주소: 회원가입·로그인, `GET /api/products/**`, Swagger, `/actuator/health`. 직원 전용: `/api/admin/**`. 그 외는 로그인 필요
+- 공개 주소: 회원가입·로그인, `GET /api/products/**`, `GET /api/simulator/**`, `POST /api/recommendations`, Swagger, `/actuator/health`. 직원 전용: `/api/admin/**`. 그 외는 로그인 필요
+- 공개 경로는 HTTP 메서드별로 구분한다. 추천 저장(`/api/me/recommendations`)과 찜은 로그인 필요하다.
+- 시뮬레이터·추천 경로의 공개 설정은 준비되어 있으며, 실제 API 구현·배포 여부와는 별개이다.
 - 직원 계정은 앱 기동 시 자동 생성 (기본 `admin@doublecheck.local` / `admin1234!`, `.env`의 `ADMIN_EMAIL`·`ADMIN_PASSWORD`로 변경)
 
 ## 계약 API (가입 신청·조회)
@@ -209,10 +211,11 @@ Swagger에서는 오른쪽 위 **Authorize** 버튼에 토큰을 붙여 넣는�
 
 ## 시스템 날짜 API
 
-`GET /api/clock`은 `ClockService`를 통해 DB의 업무 날짜를 `{ "businessDate": "YYYY-MM-DD" }`로 반환한다.
-로그인한 고객과 직원 모두 사용할 수 있으며, 미인증 요청은 401이다.
-현재 브랜치에는 JWT 인증 모듈이 없어 인증 모듈 연동 전에는 실제 요청이 401을 반환한다.
-응답 형식과 인증 연동 방법은 [시스템 날짜 API](docs/clock-api.md)를 참고한다.
+`GET /api/admin/clock`은 직원(ADMIN)만 DB의 업무 날짜를 `{ "businessDate": "YYYY-MM-DD" }`로 조회한다.
+미인증 요청은 401, 고객 토큰은 403이다. 조회는 날짜를 변경하지 않으며 응답 캐시를 방지한다.
+고객용 `GET /api/clock`은 제거했다. FE는 고객 화면에서 해당 경로를 호출하지 않는다.
+고객이 선택하는 미래 시점은 예상 계산 기준이며 공용 업무 날짜와 다르다.
+자세한 내용은 [직원용 시스템 날짜 API](docs/clock-api.md)를 참고한다.
 
 ## 하루 업무 처리
 
