@@ -26,7 +26,7 @@ import java.util.List;
 /**
  * 어떤 주소를 누가 부를 수 있는지 정하는 곳 (팀 전체 API에 영향).
  *
- *  공개      : 회원가입·로그인, 상품 조회·보험료 계산(GET /api/products/**), Swagger, 헬스체크
+ *  공개      : 회원가입·로그인, 상품·시뮬레이터 GET, 추천 계산 POST, Swagger, 헬스체크
  *  직원 전용 : /api/admin/**  (청구 심사, 지급 실행, 날짜 이동 등)
  *  그 외     : 로그인 필요 (고객·직원 모두)
  *
@@ -39,8 +39,7 @@ public class SecurityConfig {
     private static final String[] PUBLIC_GET = {
             "/",
             "/api/products", "/api/products/**",
-            // 예상 계산 시뮬레이터: 가입 예정자(비로그인)용. 명세 3장 — 팀 확인 전 임시 공개 (확인 필요 목록 #1)
-            "/api/simulator/estimate",
+            "/api/simulator", "/api/simulator/**",
             "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**",
             "/actuator/health"
     };
@@ -48,7 +47,8 @@ public class SecurityConfig {
     /** 로그인 없이 POST 가능 */
     private static final String[] PUBLIC_POST = {
             "/api/auth/signup",
-            "/api/auth/login"
+            "/api/auth/login",
+            "/api/recommendations"
     };
 
     @Bean

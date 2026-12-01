@@ -42,7 +42,7 @@
 
 | 구분 | 주소 |
 | --- | --- |
-| 공개 | `POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/products/**`, Swagger(`/swagger-ui/**`, `/v3/api-docs/**`), `GET /actuator/health`, `GET /` |
+| 공개 | `POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/products/**`, `GET /api/simulator/**`, `POST /api/recommendations`, Swagger(`/swagger-ui/**`, `/v3/api-docs/**`), `GET /actuator/health`, `GET /` |
 | 직원(ADMIN)만 | `/api/admin/**` |
 | 로그인 필요 (고객·직원) | 나머지 전부 |
 
@@ -52,6 +52,13 @@
 
 **새 API를 만들 때**: 직원 기능이면 주소를 `/api/admin/...`으로 시작하면 자동으로 직원만 부를 수 있다.
 로그인 없이 열어야 하는 주소가 생기면 `SecurityConfig`의 `PUBLIC_GET`/`PUBLIC_POST`에 추가하고 BE B에게 알려 주세요.
+
+v0.5 공개 경로는 메서드별로 적용한다. 상품·시뮬레이터의 쓰기 요청과 추천 계산의 GET은 공개하지 않는다.
+추천 저장(`/api/me/recommendations`)과 찜(`/api/me/wishlist`)도 로그인해야 한다.
+시뮬레이터 예상 조회(`/api/simulator/estimate`)는 구현되어 있다.
+추천 계산 컨트롤러는 별도 작업이며, 경로 공개만으로 API가 생성되지는 않는다.
+회원가입은 현재 코드의 `/api/auth/signup`을 유지한다. 초안의 `/api/auth/register`와는 차이가 있다.
+고객용 `/api/clock`은 제거했고 직원용 `GET /api/admin/clock`만 ADMIN에게 허용한다.
 
 ## 컨트롤러에서 로그인한 사람 꺼내기
 
