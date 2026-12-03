@@ -55,6 +55,9 @@ public enum ErrorCode {
     AGE_NOT_ALLOWED(HttpStatus.BAD_REQUEST),         // 납입기간별 가입나이 밖 (요율표 존재 범위 기준)
     PREMIUM_RATE_NOT_FOUND(HttpStatus.NOT_FOUND),
 
+    // 장부 검사 (경진): 없는 검사 실행 id, 또는 검사 기록이 아직 없음
+    RECONCILIATION_RUN_NOT_FOUND(HttpStatus.NOT_FOUND),
+
     // 공통 (#31): 스프링이 컨트롤러 전에 거절하는 요청. 전에는 전부 500 INTERNAL_ERROR로 나갔다
     NOT_FOUND(HttpStatus.NOT_FOUND),                           // 없는 주소
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED),         // 주소는 있지만 메서드가 다름 (GET 주소에 POST)

@@ -160,25 +160,79 @@ class LedgerReconciliationIntegrationTest {
     void dailyFailureRollsBackDateAndCompletedPayment() {
         Source source = source(false, false);
         LocalDate initial = clock.today();
+        LocalDate next = initial.plusDays(1);
         probe.autoDebit = date -> markPaid(source, date);
-        assertThatThrownBy(() -> daily.advanceTo(initial.plusDays(1)))
+        long[] failedRunId = new long[1];
+        assertThatThrownBy(() -> daily.advanceTo(next))
                 .isInstanceOfSatisfying(DailyWorkException.class, failure -> {
-                    assertThat(failure.failedDate()).isEqualTo(initial.plusDays(1));
-                    assertThat(failure.getCause()).isInstanceOfSatisfying(ReconciliationException.class,
-                            cause -> assertThat(cause.result().issues()).anySatisfy(issue -> {
-                                assertThat(issue.sourceId()).isEqualTo(source.id());
-                                assertThat(issue.type()).isEqualTo(ReconciliationIssue.Type.MISSING_ENTRY);
-                            }));
+                    assertThat(failure.failedDate()).isEqualTo(next);
+                    assertThat(failure.getCause()).isInstanceOfSatisfying(ReconciliationException.class, cause -> {
+                        failedRunId[0] = cause.runId();
+                        assertThat(cause.result().issues()).anySatisfy(issue -> {
+                            assertThat(issue.sourceId()).isEqualTo(source.id());
+                            assertThat(issue.type()).isEqualTo(ReconciliationIssue.Type.MISSING_ENTRY);
+                        });
+                    });
                 });
         assertThat(clock.today()).isEqualTo(initial);
         assertThat(jdbc.queryForObject("SELECT status FROM premium_bill WHERE id = ?", String.class, source.id()))
                 .isEqualTo("ISSUED");
+        // 하루 업무는 롤백됐지만 실패 검사 기록과 불일치 값은 남는다.
+        assertThat(jdbc.queryForMap("""
+                SELECT through_date, trigger_type, status, mismatch_count, executed_by
+                FROM reconciliation_run WHERE id = ?
+                """, failedRunId[0]))
+                .containsEntry("through_date", java.sql.Date.valueOf(next))
+                .containsEntry("trigger_type", "DAILY")
+                .containsEntry("status", "MISMATCH")
+                .containsEntry("mismatch_count", 1)
+                .containsEntry("executed_by", null);
+        assertThat(jdbc.queryForMap("""
+                SELECT issue_type, source_type, source_id, ledger_id, source_amount, source_paid_on
+                FROM reconciliation_issue WHERE run_id = ?
+                """, failedRunId[0]))
+                .containsEntry("issue_type", "MISSING_ENTRY")
+                .containsEntry("source_type", "PREMIUM_BILL")
+                .containsEntry("source_id", source.id())
+                .containsEntry("ledger_id", null)
+                .containsEntry("source_amount", source.amount())
+                .containsEntry("source_paid_on", java.sql.Date.valueOf(next));
         // 같은 트랜잭션에서 누락 없이 기록하면 같은 날짜를 재시도할 수 있다.
         probe.autoDebit = date -> { markPaid(source, date); record(source); };
-        daily.advanceTo(initial.plusDays(1));
-        assertThat(clock.today()).isEqualTo(initial.plusDays(1));
+        daily.advanceTo(next);
+        assertThat(clock.today()).isEqualTo(next);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM ledger WHERE premium_bill_id = ?", Integer.class, source.id()))
                 .isEqualTo(1);
+        // 성공한 날은 하루 업무와 함께 BALANCED 기록이 커밋된다.
+        assertThat(jdbc.queryForMap("""
+                SELECT through_date, status, mismatch_count, premium_in_total
+                FROM reconciliation_run WHERE id > ? ORDER BY id DESC LIMIT 1
+                """, failedRunId[0]))
+                .containsEntry("through_date", java.sql.Date.valueOf(next))
+                .containsEntry("status", "BALANCED")
+                .containsEntry("mismatch_count", 0);
+    }
+
+    @Test
+    void resultIncludesLedgerTotalsThroughDate() {
+        Source income = source(false, true);
+        Source payout = source(true, true);
+        record(income);
+        record(payout);
+        var result = service.reconcile(PAID_ON);
+        assertThat(result.premiumInTotal()).isGreaterThanOrEqualTo(income.amount());
+        assertThat(result.claimOutTotal()).isGreaterThanOrEqualTo(payout.amount());
+        var before = service.reconcile(PAID_ON.minusDays(1));
+        assertThat(result.premiumInTotal() - before.premiumInTotal()).isEqualTo(income.amount());
+        assertThat(result.claimOutTotal() - before.claimOutTotal()).isEqualTo(payout.amount());
+    }
+
+    @Test
+    void balancedDailyStepRecordsRunInCallerTransaction() {
+        // 성공 기록은 호출자 트랜잭션에 참여한다 (MANDATORY). 이 테스트가 끝나면 테스트 트랜잭션과 함께 롤백된다.
+        Integer before = jdbc.queryForObject("SELECT count(*) FROM reconciliation_run", Integer.class);
+        step.execute(PAID_ON.minusDays(1));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM reconciliation_run", Integer.class)).isEqualTo(before + 1);
     }
 
     @Test
