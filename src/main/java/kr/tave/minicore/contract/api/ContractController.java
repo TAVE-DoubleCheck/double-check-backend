@@ -13,7 +13,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -74,7 +74,7 @@ public class ContractController {
 
     @Operation(summary = "자동이체 켜기/끄기 (고객)",
             description = "청약·유지 중인 본인 계약만. 켜 두면 매일 작업이 납입기일에 자동 납부합니다. 그 외 상태는 409 INVALID_CONTRACT_STATUS")
-    @PutMapping("/{contractId}/auto-debit")
+    @PatchMapping("/{contractId}/auto-debit")
     public AutoDebitResponse changeAutoDebit(@AuthenticationPrincipal LoginUser me, @PathVariable long contractId,
                                              @Valid @RequestBody AutoDebitRequest req) {
         Contract c = settingService.changeAutoDebit(me, contractId, req.enabled());

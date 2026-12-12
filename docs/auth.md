@@ -16,7 +16,6 @@
 | POST | `/api/auth/signup` | 불필요 | 201 회원 정보 | 400 `VALIDATION_ERROR`·`BIRTH_DATE_IN_FUTURE`, 409 `EMAIL_ALREADY_EXISTS` |
 | POST | `/api/auth/login` | 불필요 | 200 토큰 + 회원 정보 | 401 `INVALID_CREDENTIALS` |
 | POST | `/api/auth/logout` | 필요 | 204 | 401 |
-| GET | `/api/auth/me` | 필요 | 200 회원 정보 | 401 |
 
 회원가입 요청:
 
@@ -58,6 +57,7 @@ v0.5 공개 경로는 메서드별로 적용한다. 상품·시뮬레이터의 �
 시뮬레이터 예상 조회(`/api/simulator/estimate`)는 구현되어 있다.
 추천 계산 컨트롤러는 별도 작업이며, 경로 공개만으로 API가 생성되지는 않는다.
 회원가입은 현재 코드의 `/api/auth/signup`을 유지한다. 초안의 `/api/auth/register`와는 차이가 있다.
+내 정보는 v0.5에 맞춰 `GET /api/me`로 옮겼다 (전 `GET /api/auth/me`).
 고객용 `/api/clock`은 제거했고 직원용 `GET /api/admin/clock`만 ADMIN에게 허용한다.
 
 ## 컨트롤러에서 로그인한 사람 꺼내기
@@ -122,3 +122,36 @@ mvc.perform(get("/api/...").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
 - 토큰 재발급(refresh token), 서버 측 로그아웃(토큰 폐기 목록)
 - 비밀번호 변경·찾기, 회원 탈퇴
 - 마이페이지 수정(알림 동의 `email_opt_in` 변경)은 다음 작업
+
+## 마이페이지 (`/api/me`, 로그인 필요)
+
+| Method | Endpoint | 성공 | 실패 |
+| --- | --- | --- | --- |
+| GET | `/api/me` | 200 내 정보 (이름, 이메일, 생년월일, 성별, `createdAt` 가입 일시, `emailOptIn`, `emailOptInChangedAt`) | 401 |
+| PATCH | `/api/me/email` `{ currentPassword, newEmail }` | 200 내 정보 | 400 `CURRENT_PASSWORD_MISMATCH`, 409 `EMAIL_ALREADY_EXISTS` |
+| PATCH | `/api/me/password` `{ currentPassword, newPassword }` | 204 | 400 `CURRENT_PASSWORD_MISMATCH`·`VALIDATION_ERROR`(8~64자) |
+| PATCH | `/api/me/notifications` `{ emailOptIn: true/false }` | 200 내 정보 | 400 |
+
+- 이메일 변경은 인증 메일 없이 중복 검사만 한다 (단순화). 토큰 안의 email은 다음 로그인 때 바뀐다 (서버는 토큰의 id만 씀)
+- 현재 비밀번호가 틀리면 401이 아니라 **400**: 로그인이 풀린 게 아니므로 화면이 로그인 페이지로 보내지 않게
+- 비밀번호를 바꿔도 이미 발급된 토큰은 만료 시각(2시간)까지 유효 (서버 측 로그아웃 없음, 1단계)
+- 알림 동의 일시(`emailOptInChangedAt`)는 값이 **바뀔 때만** 실제 시각으로 기록. 같은 값을 다시 보내도 그대로
+- 생년월일·성별·이름은 바꿀 수 없다 (보험료 계산 원천)
+- 회원 탈퇴는 보류 (v0.4 3장)
+
+## 찜 (`/api/me/wishlist`, 로그인 필요, v0.5 N8~N10)
+
+| Method | Endpoint | 성공 | 실패 |
+| --- | --- | --- | --- |
+| GET | `/api/me/wishlist?page=0&size=20` | 200 `{ items, page, size, total }`. 최근 찜한 순 | 401 |
+| PUT | `/api/me/wishlist/{productCode}` | 200 찜 1건. **이미 있어도 200** | 404 `PRODUCT_NOT_FOUND` |
+| DELETE | `/api/me/wishlist/{productCode}` | 204. **없어도 204** | 401 |
+
+```json
+{ "productCode": "4008400", "wishedAt": "2026-12-12T13:00:00Z",
+  "product": { "productCode": "4008400", "shortName": "...", "subscribable": true, "versionId": 1, "...": "..." } }
+```
+
+- `product`는 상품 목록 API(`GET /api/products`)의 항목과 같은 모양. 지금 판매 중인 버전이 없으면 `null` → 화면은 "판매 종료"
+- 테이블 `wishlist` (V12), `UNIQUE(user_id, product_code)` + `INSERT ... ON CONFLICT DO NOTHING` → 동시에 여러 번 눌러도 1행
+- 상품 API에는 찜 여부를 넣지 않는다. FE가 로그인 상태면 찜 목록을 따로 받아 하트를 표시 (v0.5 3장)

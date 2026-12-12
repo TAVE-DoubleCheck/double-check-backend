@@ -68,11 +68,4 @@ public class AuthService {
         return LoginResponse.bearer(token, jwtProvider.expiresIn().toSeconds(), UserResponse.from(user));
     }
 
-    @Transactional(readOnly = true)
-    public UserResponse me(LoginUser me) {
-        // 토큰은 유효하지만 회원이 지워진 경우 (데모 초기화 등) → 다시 로그인하도록 401
-        return users.findById(me.id())
-                .map(UserResponse::from)
-                .orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED, "로그인이 필요합니다."));
-    }
 }

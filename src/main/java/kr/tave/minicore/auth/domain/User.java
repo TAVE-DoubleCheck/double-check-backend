@@ -90,6 +90,31 @@ public class User {
         return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
     }
 
+    /** 이메일 변경. 중복 검사는 서비스에서 (DB lower(email) 유일 인덱스가 마지막 방어선) */
+    public void changeEmail(String newEmail) {
+        this.email = normalizeEmail(newEmail);
+    }
+
+    /** 비밀번호 변경. 이미 BCrypt로 바꾼 값 */
+    public void changePasswordHash(String newPasswordHash) {
+        this.passwordHash = newPasswordHash;
+    }
+
+    /**
+     * 이메일 알림 동의/철회. 값이 실제로 바뀔 때만 변경 일시를 남긴다 (같은 값을 두 번 보내도 결과가 같음).
+     * 일시는 실제 시각 (업무 날짜는 시뮬레이션용이라 동의 기록에 쓰지 않음)
+     */
+    public void changeEmailOptIn(boolean optIn, Instant at) {
+        if (this.emailOptIn != optIn) {
+            this.emailOptIn = optIn;
+            this.emailOptInChangedAt = at;
+        }
+    }
+
+    public Instant getEmailOptInChangedAt() {
+        return emailOptInChangedAt;
+    }
+
     public Long getId() {
         return id;
     }

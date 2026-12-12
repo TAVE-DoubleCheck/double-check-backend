@@ -74,6 +74,8 @@ API 원문 ─▶ raw_api_response (호출마다 저장)
 | `ProductApiIntegrationTest` | seed 위에서 API 3개: 목록·상세·quote 정상/멱등/버전 고정 + 실패 응답 코드 |
 | `JwtProviderTest` | 토큰 발급·검증, 만료·다른 키·내용 변조 거부, 짧은 서명 키 기동 실패 |
 | `AuthApiIntegrationTest` | 회원가입(BCrypt 저장·중복 409·형식 400) → 로그인 → 내 정보, 401·403, 직원 계정 자동 생성, 상품 조회 공개 |
+| `MeApiIntegrationTest` | 마이페이지: 내 정보, 이메일 변경(새 이메일로 로그인·400·409), 비밀번호 변경, 알림 동의 일시 |
+| `WishlistApiIntegrationTest` | 찜: 두 번 추가 1행, 동시 8번 1행, 없는 상품 404, 해제 204, 페이지 형식·판매 전 상품 |
 | `ContractApplyIntegrationTest` | seed 위에서 보험료 계산 → 가입: 계약·이력·1회차 청구서 함께 저장, 80세납 플랜 저장, 보험료 불일치 409(저장 없음), 400·401·403 |
 | `ContractQueryIntegrationTest` | 내 계약만 목록, 상세 스냅샷·다음 청구서, 청구서·이력 순서, 남의 계약 404, 직원 조회, 401 |
 | `PremiumScheduleTest` | 납입기일(말일 계약 포함)·유예 마감(다다음 달 말일)·실효일 |
@@ -145,6 +147,7 @@ docker compose exec -T postgres psql -U insurance -d insurance -f - < checks/01_
 | 401 | `UNAUTHORIZED` | 로그인이 필요한 주소에 토큰 없음·만료·위조 |
 | 401 | `INVALID_CREDENTIALS` | 로그인 시 이메일 또는 비밀번호가 틀림 (둘을 구분하지 않음) |
 | 403 | `FORBIDDEN` | 고객이 직원 전용 주소(`/api/admin/**`) 호출 |
+| 400 | `CURRENT_PASSWORD_MISMATCH` | 이메일·비밀번호 변경 시 현재 비밀번호가 틀림 |
 | 409 | `EMAIL_ALREADY_EXISTS` | 이미 가입된 이메일 (대소문자 무시) |
 | 404 | `BILL_NOT_FOUND` | 없는 청구서·남의 청구서 |
 | 409 | `BILL_ALREADY_PAID` | 이미 낸 청구서를 다시 납부 |
@@ -184,7 +187,9 @@ Swagger에서는 오른쪽 위 **Authorize** 버튼에 토큰을 붙여 넣는�
 | POST | `/api/auth/signup` | 불필요 | 고객 회원가입 (email, password, name, birthDate, sex) → 201 |
 | POST | `/api/auth/login` | 불필요 | 로그인 → `accessToken`, `expiresIn`(초), `user` |
 | POST | `/api/auth/logout` | 필요 | 204. 서버 저장 정보가 없어 프론트가 토큰을 지우면 끝 |
-| GET | `/api/auth/me` | 필요 | 내 정보 |
+| GET | `/api/me` | 필요 | 내 정보 (마이페이지) |
+| PATCH | `/api/me/email` · `/api/me/password` · `/api/me/notifications` | 필요 | 이메일·비밀번호 변경, 이메일 알림 동의 |
+| GET · PUT · DELETE | `/api/me/wishlist`, `/api/me/wishlist/{productCode}` | 필요 | 찜 목록·추가(이미 있어도 200)·해제(없어도 204) |
 
 - 공개 주소: 회원가입·로그인, `GET /api/products/**`, `GET /api/simulator/**`, `POST /api/recommendations`, Swagger, `/actuator/health`. 직원 전용: `/api/admin/**`. 그 외는 로그인 필요
 - 공개 경로는 HTTP 메서드별로 구분한다. 추천 저장(`/api/me/recommendations`)과 찜은 로그인 필요하다.
@@ -200,7 +205,7 @@ Swagger에서는 오른쪽 위 **Authorize** 버튼에 토큰을 붙여 넣는�
 | GET | `/api/contracts/{id}` | 고객·직원 | 상세: 가입 시점 스냅샷 + 현재 상태 + 다음에 낼 청구서(`nextBill`) |
 | GET | `/api/contracts/{id}/bills` | 고객·직원 | 청구서 전체 (1회차부터) |
 | GET | `/api/contracts/{id}/history` | 고객·직원 | 상태 이력 (오래된 순) |
-| PUT | `/api/contracts/{id}/auto-debit` | 고객 | 자동이체 켜기/끄기 `{ "enabled": true }` |
+| PATCH | `/api/contracts/{id}/auto-debit` | 고객 | 자동이체 켜기/끄기 `{ "enabled": true }` |
 | POST | `/api/bills/{billId}/pay` | 고객 | 보험료 납부. 1회차면 계약 성립, 마지막 회차면 납입완료. 장부 입금 기록 |
 
 고객은 자기 계약만 본다. 남의 계약은 있어도 404 `CONTRACT_NOT_FOUND`. 직원은 모든 계약 조회 가능.

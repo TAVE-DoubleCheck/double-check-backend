@@ -53,10 +53,10 @@ class ErrorStatusIntegrationTest {
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"));
     }
 
-    /** GET 전용 주소(/api/auth/me)에 POST → 405 + Allow 헤더 (전에는 500). */
+    /** GET 전용 주소(/api/me)에 POST → 405 + Allow 헤더 (전에는 500). */
     @Test
     void 로그인_상태에서_잘못된_메서드는_405() throws Exception {
-        mvc.perform(post("/api/auth/me").header(HttpHeaders.AUTHORIZATION, bearer()))
+        mvc.perform(post("/api/me").header(HttpHeaders.AUTHORIZATION, bearer()))
                 .andExpect(status().isMethodNotAllowed())
                 .andExpect(header().string("Allow", containsString("GET")))
                 .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"));
