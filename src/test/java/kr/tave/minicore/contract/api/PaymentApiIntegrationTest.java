@@ -33,7 +33,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -190,7 +190,7 @@ class PaymentApiIntegrationTest {
     void 자동이체는_청약_유지_중에만_켜고_끌_수_있다() throws Exception {
         long contract = fx.active(me, LocalDate.of(2026, 1, 15), 10, false);
 
-        mvc.perform(as(me, Role.CUSTOMER, put("/api/contracts/" + contract + "/auto-debit")
+        mvc.perform(as(me, Role.CUSTOMER, patch("/api/contracts/" + contract + "/auto-debit")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":true}")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.autoDebit").value(true));
@@ -198,13 +198,13 @@ class PaymentApiIntegrationTest {
                 .isTrue();
 
         jdbc.update("UPDATE contract SET status = 'LAPSED' WHERE id = ?", contract);
-        mvc.perform(as(me, Role.CUSTOMER, put("/api/contracts/" + contract + "/auto-debit")
+        mvc.perform(as(me, Role.CUSTOMER, patch("/api/contracts/" + contract + "/auto-debit")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":false}")))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("INVALID_CONTRACT_STATUS"));
 
         long others = fx.active(fx.customer(), LocalDate.of(2026, 1, 15), 10, false);
-        mvc.perform(as(me, Role.CUSTOMER, put("/api/contracts/" + others + "/auto-debit")
+        mvc.perform(as(me, Role.CUSTOMER, patch("/api/contracts/" + others + "/auto-debit")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":true}")))
                 .andExpect(status().isNotFound());
     }

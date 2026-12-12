@@ -95,7 +95,7 @@ class AuthApiIntegrationTest {
 
         String token = login(email, PASSWORD);
 
-        mvc.perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+        mvc.perform(get("/api/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value(email))
                 .andExpect(jsonPath("$.name").value("김가입"));
@@ -118,10 +118,10 @@ class AuthApiIntegrationTest {
 
     @Test
     void 토큰이_없거나_틀리면_401() throws Exception {
-        mvc.perform(get("/api/auth/me"))
+        mvc.perform(get("/api/me"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
-        mvc.perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer abc.def.ghi"))
+        mvc.perform(get("/api/me").header(HttpHeaders.AUTHORIZATION, "Bearer abc.def.ghi"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
     }
@@ -141,7 +141,7 @@ class AuthApiIntegrationTest {
     void 기동_시_만든_직원_계정으로_로그인하면_ADMIN이다() throws Exception {
         String token = login("admin@test.local", "admin-pass-1234");
 
-        mvc.perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+        mvc.perform(get("/api/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("ADMIN"));
     }

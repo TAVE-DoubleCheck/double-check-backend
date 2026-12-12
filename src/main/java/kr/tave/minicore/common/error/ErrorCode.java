@@ -18,6 +18,8 @@ public enum ErrorCode {
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED),
     FORBIDDEN(HttpStatus.FORBIDDEN),
     EMAIL_ALREADY_EXISTS(HttpStatus.CONFLICT),
+    // 마이페이지 (BE B): 이메일·비밀번호 변경 시 현재 비밀번호가 틀림. 로그인이 풀린 게 아니라서 401이 아닌 400
+    CURRENT_PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST),
 
     VALIDATION_ERROR(HttpStatus.BAD_REQUEST),
     PRODUCT_NOT_FOUND(HttpStatus.NOT_FOUND),

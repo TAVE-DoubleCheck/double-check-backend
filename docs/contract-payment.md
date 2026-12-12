@@ -44,7 +44,7 @@
 
 ## 자동이체 설정 API
 
-`PUT /api/contracts/{contractId}/auto-debit` `{ "enabled": true }` (본인 계약, 청약·유지 중만. 그 외 409 `INVALID_CONTRACT_STATUS`)
+`PATCH /api/contracts/{contractId}/auto-debit` `{ "enabled": true }` (본인 계약, 청약·유지 중만. 그 외 409 `INVALID_CONTRACT_STATUS`)
 
 ## 매일 작업 단계 (`DailyWorkStep` 구현)
 
