@@ -51,7 +51,7 @@ public class DailyWorkService {
                     throw new IllegalStateException("Business date is missing");
                 }
                 if (rejectPast && targetDate.isBefore(current)) {
-                    throw new IllegalArgumentException("Target date cannot be before business date");
+                    throw new DailyWorkTargetConflictException(current);
                 }
                 if (!current.isBefore(targetDate)) {
                     return false;

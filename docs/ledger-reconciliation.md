@@ -62,7 +62,8 @@ main의 청구·자동이체·실효·만기 단계와 함께 연결되어 있�
 | GET | `/api/admin/reconciliation/runs/{runId}/mismatches` | 불일치 목록. `expected` = 원본 기대값(상태는 원본 상태), `actual` = ledger 실제값(상태는 ledger 종류). 없는 runId는 404 |
 | GET | `/api/admin/reconciliation/contracts` | 현재 업무 날짜까지 계약별 PAID 청구서 합과 ledger 입금 합 비교. 저장하지 않고 조회 시 계산. `onlyMismatch=true`면 차이가 있는 계약만 |
 
-`POST /api/admin/clock/advance`는 아직 main에 없다. 구현 시 실패 응답에 `ReconciliationException.runId()`를 실을 수 있다.
+`POST /api/admin/clock/advance`는 장부 검사 실패 시 409 RECONCILIATION_FAILED를 반환하며,
+details에 failedDate·stoppedAt·runId를 포함한다. 해당 runId로 불일치를 조회할 수 있다.
 
 ## 검증
 
