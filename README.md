@@ -154,6 +154,9 @@ docker compose exec -T postgres psql -U insurance -d insurance -f - < checks/01_
 | 409 | `BILL_NOT_PAYABLE` | 앞 회차 미납·납부 마감 지남·계약 상태 때문에 낼 수 없음 |
 | 409 | `QUOTE_CHANGED` | 가입 신청 시 화면에서 본 상품 버전·월 보험료가 서버 재계산 결과와 다름 |
 | 400 | `VALIDATION_ERROR` | 필수값 누락, 날짜·형식 오류 |
+| 409 | `CLOCK_ADVANCE_CONFLICT` | 날짜 이동의 기준일·목표 날짜와 현재 업무 날짜가 맞지 않음 |
+| 409 | `RECONCILIATION_FAILED` | 날짜 이동 중 장부 검사 불일치. details에 failedDate·stoppedAt·runId 포함 |
+| 500 | `DAILY_WORK_FAILED` | 날짜 이동 중 업무 단계 오류. details에 실패 날짜와 마지막 완료 날짜 포함 |
 | 400 | `AMOUNT_NOT_UNIT_MULTIPLE` | 가입금액이 기준단위금액(1,000만 원) 배수가 아님 |
 | 400 | `AMOUNT_OUT_OF_RANGE` | 가입금액이 설정 범위(1,000만~1억) 밖 |
 | 400 | `BIRTH_DATE_IN_FUTURE` | 생년월일이 계약일 이후 |
@@ -221,6 +224,11 @@ Swagger에서는 오른쪽 위 **Authorize** 버튼에 토큰을 붙여 넣는�
 고객용 `GET /api/clock`은 제거했다. FE는 고객 화면에서 해당 경로를 호출하지 않는다.
 고객이 선택하는 미래 시점은 예상 계산 기준이며 공용 업무 날짜와 다르다.
 자세한 내용은 [직원용 시스템 날짜 API](docs/clock-api.md)를 참고한다.
+
+`POST /api/admin/clock/advance`는 ADMIN이 `{ "from": "2026-12-14", "days": 3 }`으로 요청한다.
+days(1~366) 또는 months(1~12) 중 하나를 받고 `{ from, to }`를 반환한다.
+재전송은 최초 from을 유지해 같은 목표 날짜까지 진행하며, 현재 날짜에 기간을 다시 더하지 않는다.
+하루씩 실제 업무를 처리하고 장부 검사 실패는 409와 runId로 확인한다. 고객 예상 계산과는 별도이다.
 
 ## 하루 업무 처리
 
