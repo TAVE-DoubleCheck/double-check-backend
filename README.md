@@ -157,6 +157,8 @@ docker compose exec -T postgres psql -U insurance -d insurance -f - < checks/01_
 | 409 | `CLOCK_ADVANCE_CONFLICT` | 날짜 이동의 기준일·목표 날짜와 현재 업무 날짜가 맞지 않음 |
 | 409 | `RECONCILIATION_FAILED` | 날짜 이동 중 장부 검사 불일치. details에 failedDate·stoppedAt·runId 포함 |
 | 500 | `DAILY_WORK_FAILED` | 날짜 이동 중 업무 단계 오류. details에 실패 날짜와 마지막 완료 날짜 포함 |
+| 404 | `BATCH_RUN_NOT_FOUND` | 하루 처리 날짜·시도 이력이 없음 |
+| 409 | `BATCH_RETRY_NOT_ALLOWED` | 실패한 다음 업무 날짜가 아닌 재시도 |
 | 400 | `AMOUNT_NOT_UNIT_MULTIPLE` | 가입금액이 기준단위금액(1,000만 원) 배수가 아님 |
 | 400 | `AMOUNT_OUT_OF_RANGE` | 가입금액이 설정 범위(1,000만~1억) 밖 |
 | 400 | `BIRTH_DATE_IN_FUTURE` | 생년월일이 계약일 이후 |
@@ -226,9 +228,22 @@ Swagger에서는 오른쪽 위 **Authorize** 버튼에 토큰을 붙여 넣는�
 자세한 내용은 [직원용 시스템 날짜 API](docs/clock-api.md)를 참고한다.
 
 `POST /api/admin/clock/advance`는 ADMIN이 `{ "from": "2026-12-14", "days": 3 }`으로 요청한다.
-days(1~366) 또는 months(1~12) 중 하나를 받고 `{ from, to }`를 반환한다.
+days(1~366) 또는 months(1~12) 중 하나를 받고 `{ from, to, counts }`를 반환한다.
 재전송은 최초 from을 유지해 같은 목표 날짜까지 진행하며, 현재 날짜에 기간을 다시 더하지 않는다.
 하루씩 실제 업무를 처리하고 장부 검사 실패는 409와 runId로 확인한다. 고객 예상 계산과는 별도이다.
+성공 응답의 counts는 해당 기간 실제 완료 건수이며 실패 응답의 batchRunId는 하루 처리 이력 id이다.
+
+## 하루 처리 이력·재시도
+
+| Method | Endpoint | 권한 | 설명 |
+|---|---|---|---|
+| GET | `/api/admin/batch/runs` | 직원 | 기간별 성공·실패 시도와 단계별 결과 |
+| GET | `/api/admin/batch/runs/{date}/items` | 직원 | 최신 또는 runId로 선택한 시도의 건별 항목. step 필터 지원 |
+| POST | `/api/admin/batch/runs/{date}/retry` | 직원 | 실패한 다음 날짜만 재시도. 성공한 날짜는 재처리하지 않음 |
+
+성공은 당일과 함께 저장하고 실패는 롤백과 별도로 남긴다. 실패 항목은 ROLLED_BACK으로 구분한다.
+V13은 아직 팀 번호 배정 전 초안이다. 최초 배포 전에 확정한다.
+스키마·응답·재시도 범위는 [하루 처리 이력](docs/daily-work-history.md)을 참고한다.
 
 ## 하루 업무 처리
 
@@ -286,6 +301,7 @@ V9는 보험료 입금·보험금 출금 ledger와 DB 보호 규칙을 추가한
 | `V3__coverage_paragraph.sql` | coverage를 문단 단위로 변경 (source_line_no, is_note) |
 | `V9__ledger_schema.sql` | ledger 및 원본 일치·중복·수정·삭제 방지 규칙 |
 | `V11__reconciliation_result.sql` | 장부 검사 실행 기록(reconciliation_run)·불일치 상세(reconciliation_issue) |
+| `V13__daily_work_history.sql` | 하루 처리 시도·단계·항목 이력 (초안 번호, 배포 전 확정) |
 
 **이미 적용된 V 파일은 수정하지 않는다.** 바꾸려면 새 V 파일을 추가한다 (체크섬 불일치로 기동 실패).
 

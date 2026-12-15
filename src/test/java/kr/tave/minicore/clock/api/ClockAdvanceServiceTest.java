@@ -6,6 +6,8 @@ import kr.tave.minicore.common.error.ErrorCode;
 import kr.tave.minicore.daily.DailyWorkException;
 import kr.tave.minicore.daily.DailyWorkService;
 import kr.tave.minicore.daily.DailyWorkTargetConflictException;
+import kr.tave.minicore.daily.api.DailyWorkHistoryService;
+import kr.tave.minicore.daily.DailyWorkCounts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -17,15 +19,20 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.any;
 
 class ClockAdvanceServiceTest {
     private final ClockService clock = mock(ClockService.class);
     private final DailyWorkService daily = mock(DailyWorkService.class);
-    private final ClockAdvanceService service = new ClockAdvanceService(clock, daily);
+    private final DailyWorkHistoryService history = mock(DailyWorkHistoryService.class);
+    private final ClockAdvanceService service = new ClockAdvanceService(clock, daily, history);
     private final LocalDate from = LocalDate.of(2027, 1, 31);
 
     @BeforeEach
-    void prepare() { when(clock.today()).thenReturn(from); }
+    void prepare() {
+        when(clock.today()).thenReturn(from);
+        when(history.counts(any(), any())).thenReturn(DailyWorkCounts.zero());
+    }
 
     @Test
     void calendarMonthClampsToEndOfFebruary() {

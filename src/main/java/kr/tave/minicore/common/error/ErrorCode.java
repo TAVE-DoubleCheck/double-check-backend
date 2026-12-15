@@ -62,6 +62,8 @@ public enum ErrorCode {
     RECONCILIATION_FAILED(HttpStatus.CONFLICT),
     CLOCK_ADVANCE_CONFLICT(HttpStatus.CONFLICT),
     DAILY_WORK_FAILED(HttpStatus.INTERNAL_SERVER_ERROR),
+    BATCH_RUN_NOT_FOUND(HttpStatus.NOT_FOUND),
+    BATCH_RETRY_NOT_ALLOWED(HttpStatus.CONFLICT),
 
     // 공통 (#31): 스프링이 컨트롤러 전에 거절하는 요청. 전에는 전부 500 INTERNAL_ERROR로 나갔다
     NOT_FOUND(HttpStatus.NOT_FOUND),                           // 없는 주소
