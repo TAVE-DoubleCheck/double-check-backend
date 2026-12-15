@@ -11,6 +11,8 @@ import kr.tave.minicore.contract.repository.PremiumBillRepository;
 import kr.tave.minicore.contract.service.PremiumPaymentService;
 import kr.tave.minicore.daily.DailyWorkStage;
 import kr.tave.minicore.daily.DailyWorkStep;
+import kr.tave.minicore.daily.DailyWorkTrace;
+import kr.tave.minicore.daily.DailyWorkOperation;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -34,12 +36,14 @@ public class AutoDebitStep implements DailyWorkStep {
     private final ContractRepository contracts;
     private final PremiumBillRepository bills;
     private final PremiumPaymentService paymentService;
+    private final DailyWorkTrace trace;
 
     public AutoDebitStep(ContractRepository contracts, PremiumBillRepository bills,
-                         PremiumPaymentService paymentService) {
+                         PremiumPaymentService paymentService, DailyWorkTrace trace) {
         this.contracts = contracts;
         this.bills = bills;
         this.paymentService = paymentService;
+        this.trace = trace;
     }
 
     @Override
@@ -56,7 +60,10 @@ public class AutoDebitStep implements DailyWorkStep {
                 if (businessDate.isAfter(b.getGraceEndDate())) {
                     break; // 유예 마감이 지난 청구서는 LAPSE 단계가 실효 처리한다
                 }
-                paymentService.pay(b.getId(), businessDate, PaidChannel.AUTO_DEBIT, Actor.batch());
+                String before = b.getStatus().name();
+                var payment = paymentService.pay(b.getId(), businessDate, PaidChannel.AUTO_DEBIT, Actor.batch());
+                trace.record(DailyWorkOperation.AUTO_DEBIT, c.getId(), b.getId(), payment.ledgerEntry().getId(),
+                        b.getAmount(), before, b.getStatus().name());
             }
         }
     }

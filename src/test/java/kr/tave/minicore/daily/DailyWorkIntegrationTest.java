@@ -1,6 +1,7 @@
 package kr.tave.minicore.daily;
 
 import kr.tave.minicore.clock.ClockService;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,6 +45,9 @@ class DailyWorkIntegrationTest {
     @Autowired ClockService clock;
     @Autowired Probe probe;
     @Autowired PlatformTransactionManager transactionManager;
+    @Autowired DailyWorkTrace trace;
+    @Autowired DailyWorkHistoryRecorder history;
+    @Autowired EntityManager entityManager;
 
     @BeforeEach
     void prepare() {
@@ -100,7 +104,7 @@ class DailyWorkIntegrationTest {
     @Test
     void missingStepStopsBeforeChangingDate() {
         LocalDate today = clock.today();
-        DailyWorkService incomplete = new DailyWorkService(jdbc, transactionManager, List.of());
+        DailyWorkService incomplete = new DailyWorkService(jdbc, transactionManager, List.of(), trace, history, entityManager);
         assertThatThrownBy(() -> incomplete.advanceTo(today.plusDays(1)))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("BILLING");
         assertThat(clock.today()).isEqualTo(today);
@@ -110,7 +114,7 @@ class DailyWorkIntegrationTest {
     @Test
     void duplicateStageIsRejectedAtRegistration() {
         DailyWorkStep step = probe.step(DailyWorkStage.BILLING);
-        assertThatThrownBy(() -> new DailyWorkService(jdbc, transactionManager, List.of(step, step)))
+        assertThatThrownBy(() -> new DailyWorkService(jdbc, transactionManager, List.of(step, step), trace, history, entityManager))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Duplicate");
     }
 

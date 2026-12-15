@@ -61,7 +61,10 @@ Swagger에는 직원용 `/api/admin/clock`과 `/api/admin/clock/advance`만 표�
 성공 시 200, Cache-Control: no-store와 다음 결과를 반환한다.
 
 ```json
-{ "from": "2026-12-14", "to": "2026-12-17" }
+{
+  "from": "2026-12-14", "to": "2026-12-17",
+  "counts": { "billsIssued": 0, "autoDebited": 0, "overdue": 0, "lapsed": 0, "voided": 0, "matured": 0 }
+}
 ```
 
 실제로는 기존 DailyWorkService가 하루씩 다섯 업무 단계를 실행한다.
@@ -89,7 +92,9 @@ runId는 롤백과 별도로 저장된 검사 기록이다. 기존 장부 검사
 다른 업무 단계 오류는 500 DAILY_WORK_FAILED와 실패 날짜를 반환하고 내부 오류 문구는 숨긴다.
 stoppedAt은 이 요청이 실패한 날의 직전 날짜이다. 다른 동시 요청의 최신 결과를 뜻하지 않는다.
 DB 연결·트랜잭션 시작·커밋 등 기반 오류는 공통 INTERNAL_ERROR로 응답할 수 있다.
-처리 건수 집계와 하루 처리 이력·날짜별 재시도 API는 후속 작업이다.
+성공 응답에는 counts(청구서 발행·자동이체·미납·실효·불성립·만기)를 추가한다.
+실패 details에는 가능하면 batchRunId도 제공한다. 기존 runId는 장부 검사 id이므로 서로 구분한다.
+이력 조회·날짜별 재시도·집계 범위는 [하루 처리 이력](daily-work-history.md)을 참고한다.
 이 엔드포인트는 공용 업무 날짜와 업무 데이터를 변경하며 고객용 예상 조회에서 사용하지 않는다.
 
 ## 검증

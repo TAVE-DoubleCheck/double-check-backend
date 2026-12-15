@@ -8,6 +8,8 @@ import kr.tave.minicore.contract.repository.ContractRepository;
 import kr.tave.minicore.contract.repository.PremiumBillRepository;
 import kr.tave.minicore.daily.DailyWorkStage;
 import kr.tave.minicore.daily.DailyWorkStep;
+import kr.tave.minicore.daily.DailyWorkTrace;
+import kr.tave.minicore.daily.DailyWorkOperation;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -27,10 +29,12 @@ public class BillingStep implements DailyWorkStep {
 
     private final ContractRepository contracts;
     private final PremiumBillRepository bills;
+    private final DailyWorkTrace trace;
 
-    public BillingStep(ContractRepository contracts, PremiumBillRepository bills) {
+    public BillingStep(ContractRepository contracts, PremiumBillRepository bills, DailyWorkTrace trace) {
         this.contracts = contracts;
         this.bills = bills;
+        this.trace = trace;
     }
 
     @Override
@@ -51,7 +55,9 @@ public class BillingStep implements DailyWorkStep {
                 if (due.isAfter(businessDate)) {
                     break;
                 }
-                bills.save(PremiumBill.issue(c, next, due, PremiumSchedule.graceEndDate(due)));
+                PremiumBill issued = bills.save(PremiumBill.issue(c, next, due, PremiumSchedule.graceEndDate(due)));
+                trace.record(DailyWorkOperation.BILL_ISSUE, c.getId(), issued.getId(), null,
+                        issued.getAmount(), null, issued.getStatus().name());
                 next++;
             }
         }
