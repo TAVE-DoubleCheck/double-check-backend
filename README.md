@@ -76,6 +76,8 @@ API 원문 ─▶ raw_api_response (호출마다 저장)
 | `AuthApiIntegrationTest` | 회원가입(BCrypt 저장·중복 409·형식 400) → 로그인 → 내 정보, 401·403, 직원 계정 자동 생성, 상품 조회 공개 |
 | `MeApiIntegrationTest` | 마이페이지: 내 정보, 이메일 변경(새 이메일로 로그인·400·409), 비밀번호 변경, 알림 동의 일시 |
 | `WishlistApiIntegrationTest` | 찜: 두 번 추가 1행, 동시 8번 1행, 없는 상품 404, 해제 204, 페이지 형식·판매 전 상품 |
+| `SavedRecommendationApiIntegrationTest` | 추천 저장: 입력 조건·ruleVersion·순위 저장, 계산은 건강 정보 없이, health 있으면 400(계산 안 부름), savable=false 409, 두 번 저장 2건, 내 것만 목록·상세(남의 것 404), 400·401 |
+| `HealthSavePolicyTest` · `SavedRecommendationServiceUnavailableTest` | 건강 정보 저장 판단(전부 NOT_PROVIDED 설정), 추천 계산 미연결 시 503 |
 | `ContractApplyIntegrationTest` | seed 위에서 보험료 계산 → 가입: 계약·이력·1회차 청구서 함께 저장, 80세납 플랜 저장, 보험료 불일치 409(저장 없음), 400·401·403 |
 | `ContractQueryIntegrationTest` | 내 계약만 목록, 상세 스냅샷·다음 청구서, 청구서·이력 순서, 남의 계약 404, 직원 조회, 401 |
 | `PremiumScheduleTest` | 납입기일(말일 계약 포함)·유예 마감(다다음 달 말일)·실효일 |
@@ -167,6 +169,10 @@ docker compose exec -T postgres psql -U insurance -d insurance -f - < checks/01_
 | 409 | `NO_EFFECTIVE_VERSION` | 오늘 유효한 상품 버전 없음 |
 | 409 | `PRODUCT_NOT_SUBSCRIBABLE` | 1단계 가입 불가 상품 (비종신 4종) |
 | 409 | `RATE_NOT_FOUND` | 요율표에 조합 없음 (메시지에 나이 범위 힌트 포함) |
+| 400 | `HEALTH_INFO_NOT_SAVABLE` | 추천 저장 요청에 건강 정보(health)가 있음. 계산 전에 거절 → `docs/recommendation-save.md` |
+| 409 | `RECOMMENDATION_NOT_SAVABLE` | 서버가 다시 계산한 추천 결과가 저장 불가(savable=false) |
+| 404 | `RECOMMENDATION_NOT_FOUND` | 저장한 추천 없음 또는 남의 추천 |
+| 503 | `RECOMMENDATION_UNAVAILABLE` | 추천 계산(N4)이 아직 연결되지 않아 저장할 수 없음 |
 | 409 | `INVALID_CONTRACT_STATUS` | 지금 계약 상태에서 할 수 없는 변경 (예: 실효 계약을 납입면제로) → `docs/contract-status.md` |
 
 ### 단순화 (코드 주석과 동일 — 해소되면 양쪽 모두 갱신)
@@ -195,6 +201,7 @@ Swagger에서는 오른쪽 위 **Authorize** 버튼에 토큰을 붙여 넣는�
 | GET | `/api/me` | 필요 | 내 정보 (마이페이지) |
 | PATCH | `/api/me/email` · `/api/me/password` · `/api/me/notifications` | 필요 | 이메일·비밀번호 변경, 이메일 알림 동의 |
 | GET · PUT · DELETE | `/api/me/wishlist`, `/api/me/wishlist/{productCode}` | 필요 | 찜 목록·추가(이미 있어도 200)·해제(없어도 204) |
+| POST · GET | `/api/me/recommendations`, `/api/me/recommendations/{id}` | 필요 | 추천 저장(건강 정보 없이 다시 계산, 201)·목록·상세 → `docs/recommendation-save.md` |
 
 - 공개 주소: 회원가입·로그인, `GET /api/products/**`, `GET /api/simulator/**`, `POST /api/recommendations`, Swagger, `/actuator/health`. 직원 전용: `/api/admin/**`. 그 외는 로그인 필요
 - 공개 경로는 HTTP 메서드별로 구분한다. 추천 저장(`/api/me/recommendations`)과 찜은 로그인 필요하다.
@@ -302,6 +309,7 @@ V9는 보험료 입금·보험금 출금 ledger와 DB 보호 규칙을 추가한
 | `V9__ledger_schema.sql` | ledger 및 원본 일치·중복·수정·삭제 방지 규칙 |
 | `V11__reconciliation_result.sql` | 장부 검사 실행 기록(reconciliation_run)·불일치 상세(reconciliation_issue) |
 | `V13__daily_work_history.sql` | 하루 처리 시도·단계·항목 이력 (초안 번호, 배포 전 확정) |
+| `V14__recommendation_saved.sql` | 저장한 추천(recommendation_result: 입력 조건·규칙 버전)·순위(recommendation_item). 건강 정보 컬럼 없음 |
 
 **이미 적용된 V 파일은 수정하지 않는다.** 바꾸려면 새 V 파일을 추가한다 (체크섬 불일치로 기동 실패).
 
