@@ -49,6 +49,12 @@ public enum ErrorCode {
 
     // 지급 (API v0.4 9장에서 확정): 이미 지급된 건을 다시 실행하면 409. 화면은 회색 안내로 표시
     PAYOUT_ALREADY_PAID(HttpStatus.CONFLICT),
+
+    // 추천 저장 (BE B, v0.5 N5~N7)
+    HEALTH_INFO_NOT_SAVABLE(HttpStatus.BAD_REQUEST),      // 저장 요청에 건강 정보가 있음 (계산 전에 거절)
+    RECOMMENDATION_NOT_SAVABLE(HttpStatus.CONFLICT),      // 다시 계산한 결과가 savable=false
+    RECOMMENDATION_NOT_FOUND(HttpStatus.NOT_FOUND),       // 없는 추천 또는 남의 추천 (존재를 숨김, v0.5 8장 8번)
+    RECOMMENDATION_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE), // 추천 계산(N4)이 아직 연결되지 않음
     PAYOUT_NOT_FOUND(HttpStatus.NOT_FOUND), // #38: 없는 지급건
 
     // 시뮬레이터 예상 계산 v0 (명세 3장). 400 셋은 입력 자체가 규칙 밖, 404는 조합은 맞지만 요율표 행이 없음
