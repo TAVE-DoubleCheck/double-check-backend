@@ -57,7 +57,9 @@
 ## N4 연결 (경진 님 코드가 들어오면)
 
 저장 코드는 `recommendation.saved.port.RecommendationCalculator` 인터페이스만 본다.
-N4 서비스 이름이 정해지면 **어댑터 클래스 1개만** 추가한다. 저장 코드·테스트는 고치지 않는다.
+N4의 DTO·서비스와 어댑터는 [추천 계산 기반 구조](recommendation-calculation.md)에 준비되어 있다.
+실제 `RecommendationEngine` 구현 빈이 등록되면 어댑터가 연결된다. 엔진이 없는 현재는 저장 API의 503을 유지한다.
+저장 코드·테스트는 고치지 않는다. 아래는 연결 구조 예시이다.
 
 ```java
 @Component

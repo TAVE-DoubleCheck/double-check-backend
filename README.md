@@ -78,6 +78,7 @@ API 원문 ─▶ raw_api_response (호출마다 저장)
 | `WishlistApiIntegrationTest` | 찜: 두 번 추가 1행, 동시 8번 1행, 없는 상품 404, 해제 204, 페이지 형식·판매 전 상품 |
 | `SavedRecommendationApiIntegrationTest` | 추천 저장: 입력 조건·ruleVersion·순위 저장, 계산은 건강 정보 없이, health 있으면 400(계산 안 부름), savable=false 409, 두 번 저장 2건, 내 것만 목록·상세(남의 것 404), 400·401 |
 | `HealthSavePolicyTest` · `SavedRecommendationServiceUnavailableTest` | 건강 정보 저장 판단(전부 NOT_PROVIDED 설정), 추천 계산 미연결 시 503 |
+| `RecommendationServiceTest` · `RecommendationContractTest` | 추천 입력·업무 날짜 검증, 건강정보 사용·저장 정책, 엔진 미구현 503, N5 어댑터 조건부 연결 및 DTO 계약 |
 | `ContractApplyIntegrationTest` | seed 위에서 보험료 계산 → 가입: 계약·이력·1회차 청구서 함께 저장, 80세납 플랜 저장, 보험료 불일치 409(저장 없음), 400·401·403 |
 | `ContractQueryIntegrationTest` | 내 계약만 목록, 상세 스냅샷·다음 청구서, 청구서·이력 순서, 남의 계약 404, 직원 조회, 401 |
 | `PremiumScheduleTest` | 납입기일(말일 계약 포함)·유예 마감(다다음 달 말일)·실효일 |
@@ -205,7 +206,7 @@ Swagger에서는 오른쪽 위 **Authorize** 버튼에 토큰을 붙여 넣는�
 
 - 공개 주소: 회원가입·로그인, `GET /api/products/**`, `GET /api/simulator/**`, `POST /api/recommendations`, Swagger, `/actuator/health`. 직원 전용: `/api/admin/**`. 그 외는 로그인 필요
 - 공개 경로는 HTTP 메서드별로 구분한다. 추천 저장(`/api/me/recommendations`)과 찜은 로그인 필요하다.
-- `GET /api/simulator/estimate`는 구현되어 있다. 추천 계산은 공개 경로만 준비되어 있으며 실제 구현은 별도이다.
+- `GET /api/simulator/estimate`는 구현되어 있다. 추천 계산은 [DTO·서비스 기반 구조](docs/recommendation-calculation.md)가 준비되어 있다. 실제 계산 엔진과 HTTP API는 후속 구현이다.
 - 직원 계정은 앱 기동 시 자동 생성 (기본 `admin@doublecheck.local` / `admin1234!`, `.env`의 `ADMIN_EMAIL`·`ADMIN_PASSWORD`로 변경)
 
 ## 계약 API (가입 신청·조회)
