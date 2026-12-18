@@ -1,6 +1,7 @@
 package kr.tave.minicore.recommendation.api;
 
 import java.util.List;
+import java.time.LocalDate;
 
 /** N4 결과. AI 설명은 조건부 후속 작업으로, 현재는 null이다. */
 public record RecommendationResult(
@@ -14,12 +15,19 @@ public record RecommendationResult(
     }
 
     public record Item(int rank, String productCode, long monthlyPremium,
-                       List<String> reasonCodes, List<String> reasonTexts, String aiExplanation) {
+                       List<String> reasonCodes, List<String> reasonTexts, String aiExplanation, Basis basis) {
+        public Item(int rank, String productCode, long monthlyPremium, List<String> reasonCodes,
+                    List<String> reasonTexts, String aiExplanation) {
+            this(rank, productCode, monthlyPremium, reasonCodes, reasonTexts, aiExplanation, null);
+        }
         public Item {
             reasonCodes = List.copyOf(reasonCodes);
             reasonTexts = List.copyOf(reasonTexts);
         }
     }
+
+    public record Basis(long versionId, int insuranceAge, long amount, int payTermYears,
+                        String insureTermCode, Integer maturityAge, boolean fullTermPay, LocalDate businessDate) { }
 
     public record Excluded(String productCode, List<String> reasonCodes) {
         public Excluded { reasonCodes = List.copyOf(reasonCodes); }

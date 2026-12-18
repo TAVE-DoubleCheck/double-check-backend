@@ -79,6 +79,7 @@ API 원문 ─▶ raw_api_response (호출마다 저장)
 | `SavedRecommendationApiIntegrationTest` | 추천 저장: 입력 조건·ruleVersion·순위 저장, 계산은 건강 정보 없이, health 있으면 400(계산 안 부름), savable=false 409, 두 번 저장 2건, 내 것만 목록·상세(남의 것 404), 400·401 |
 | `HealthSavePolicyTest` · `SavedRecommendationServiceUnavailableTest` | 건강 정보 저장 판단(전부 NOT_PROVIDED 설정), 추천 계산 미연결 시 503 |
 | `RecommendationServiceTest` · `RecommendationContractTest` | 추천 입력·업무 날짜 검증, 건강정보 사용·저장 정책, 엔진 미구현 503, N5 어댑터 조건부 연결 및 DTO 계약 |
+| `RuleBasedRecommendationEngineTest` · `RecommendationApiIntegrationTest` | 규칙 v0.1 순위·예산 경계, 실제 남녀 요율·최장 납입기간·80세 만기, 건강정보 오류 로그 보호, 실제 추천 저장 연동 |
 | `ContractApplyIntegrationTest` | seed 위에서 보험료 계산 → 가입: 계약·이력·1회차 청구서 함께 저장, 80세납 플랜 저장, 보험료 불일치 409(저장 없음), 400·401·403 |
 | `ContractQueryIntegrationTest` | 내 계약만 목록, 상세 스냅샷·다음 청구서, 청구서·이력 순서, 남의 계약 404, 직원 조회, 401 |
 | `PremiumScheduleTest` | 납입기일(말일 계약 포함)·유예 마감(다다음 달 말일)·실효일 |
@@ -173,7 +174,7 @@ docker compose exec -T postgres psql -U insurance -d insurance -f - < checks/01_
 | 400 | `HEALTH_INFO_NOT_SAVABLE` | 추천 저장 요청에 건강 정보(health)가 있음. 계산 전에 거절 → `docs/recommendation-save.md` |
 | 409 | `RECOMMENDATION_NOT_SAVABLE` | 서버가 다시 계산한 추천 결과가 저장 불가(savable=false) |
 | 404 | `RECOMMENDATION_NOT_FOUND` | 저장한 추천 없음 또는 남의 추천 |
-| 503 | `RECOMMENDATION_UNAVAILABLE` | 추천 계산(N4)이 아직 연결되지 않아 저장할 수 없음 |
+| 503 | `RECOMMENDATION_UNAVAILABLE` | 추천 계산 엔진이 등록되지 않아 계산·저장할 수 없음 |
 | 409 | `INVALID_CONTRACT_STATUS` | 지금 계약 상태에서 할 수 없는 변경 (예: 실효 계약을 납입면제로) → `docs/contract-status.md` |
 
 ### 단순화 (코드 주석과 동일 — 해소되면 양쪽 모두 갱신)
@@ -203,10 +204,11 @@ Swagger에서는 오른쪽 위 **Authorize** 버튼에 토큰을 붙여 넣는�
 | PATCH | `/api/me/email` · `/api/me/password` · `/api/me/notifications` | 필요 | 이메일·비밀번호 변경, 이메일 알림 동의 |
 | GET · PUT · DELETE | `/api/me/wishlist`, `/api/me/wishlist/{productCode}` | 필요 | 찜 목록·추가(이미 있어도 200)·해제(없어도 204) |
 | POST · GET | `/api/me/recommendations`, `/api/me/recommendations/{id}` | 필요 | 추천 저장(건강 정보 없이 다시 계산, 201)·목록·상세 → `docs/recommendation-save.md` |
+| POST | `/api/recommendations` | 불필요 | 추천 계산 v0.1. 상위 3개·이유·계산 기준, DB 저장 없음 → `docs/recommendation-calculation.md` |
 
 - 공개 주소: 회원가입·로그인, `GET /api/products/**`, `GET /api/simulator/**`, `POST /api/recommendations`, Swagger, `/actuator/health`. 직원 전용: `/api/admin/**`. 그 외는 로그인 필요
 - 공개 경로는 HTTP 메서드별로 구분한다. 추천 저장(`/api/me/recommendations`)과 찜은 로그인 필요하다.
-- `GET /api/simulator/estimate`는 구현되어 있다. 추천 계산은 [DTO·서비스 기반 구조](docs/recommendation-calculation.md)가 준비되어 있다. 실제 계산 엔진과 HTTP API는 후속 구현이다.
+- `GET /api/simulator/estimate`와 공개 `POST /api/recommendations`가 구현되어 있다. 추천은 [규칙 v0.1과 최소 가입금액·최장 납입기간](docs/recommendation-calculation.md)으로 계산하며, DB 저장 없이 상위 3개와 실제 계산 조건을 반환한다.
 - 직원 계정은 앱 기동 시 자동 생성 (기본 `admin@doublecheck.local` / `admin1234!`, `.env`의 `ADMIN_EMAIL`·`ADMIN_PASSWORD`로 변경)
 
 ## 계약 API (가입 신청·조회)
