@@ -28,4 +28,15 @@ class PremiumCalculatorTest {
                 .isInstanceOfSatisfying(ApiException.class,
                         e -> assertThat(e.code()).isEqualTo(ErrorCode.AMOUNT_NOT_UNIT_MULTIPLE));
     }
+
+    @Test
+    void 비례_계산_기준단위의_절반_500만원() {
+        assertThat(PremiumCalculator.proportional(18_100L, UNIT, 5_000_000L)).isEqualTo(9_050L);
+    }
+
+    @Test
+    void 비례_계산은_원_미만_버림() {
+        // 33,070 × 0.5 = 16,535 (끝수 없음), 33,071 × 0.5 = 16,535.5 → 16,535
+        assertThat(PremiumCalculator.proportional(33_071L, UNIT, 5_000_000L)).isEqualTo(16_535L);
+    }
 }
