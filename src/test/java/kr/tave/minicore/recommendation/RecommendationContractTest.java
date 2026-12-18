@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.*;
 
 class RecommendationContractTest {
     private final ApplicationContextRunner context = new ApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
+            .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class, RecommendationConfiguration.class))
             .withUserConfiguration(Base.class, RecommendationService.class);
     private final ObjectMapper json = JsonMapper.builder().findAndAddModules().build();
 
@@ -40,7 +40,7 @@ class RecommendationContractTest {
 
     @Test
     void missingEngineKeepsExistingN5UnavailableContract() {
-        context.withUserConfiguration(RecommendationConfiguration.class).run(ctx -> {
+        context.run(ctx -> {
             assertThat(ctx).hasSingleBean(RecommendationService.class);
             assertThat(ctx).doesNotHaveBean(RecommendationCalculator.class);
         });
@@ -48,7 +48,7 @@ class RecommendationContractTest {
 
     @Test
     void engineEnablesAdapterAndPreservesSavedRecommendationFields() {
-        context.withUserConfiguration(WithEngine.class, RecommendationConfiguration.class).run(ctx -> {
+        context.withUserConfiguration(WithEngine.class).run(ctx -> {
             assertThat(ctx).hasSingleBean(RecommendationCalculator.class);
             var request = json.readValue("""
                     {"birthDate":"1986-10-01","sex":"M","budgetWon":50000,
@@ -74,7 +74,7 @@ class RecommendationContractTest {
     void existingCalculatorIsNotReplacedByAdapter() {
         RecommendationCalculator existing = request -> null;
         context.withBean(RecommendationCalculator.class, () -> existing)
-                .withUserConfiguration(WithEngine.class, RecommendationConfiguration.class).run(ctx -> {
+                .withUserConfiguration(WithEngine.class).run(ctx -> {
                     assertThat(ctx).hasSingleBean(RecommendationCalculator.class);
                     assertThat(ctx.getBean(RecommendationCalculator.class)).isSameAs(existing);
                 });

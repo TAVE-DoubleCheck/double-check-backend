@@ -51,14 +51,14 @@
 | 같은 조건으로 두 번 저장 | 2건 (저장 이력) | v0.5 8장 3번 제안 — 확정 필요 |
 | `health`가 전부 `NOT_PROVIDED` | **거절(400)** | v0.5 8장 4번 미확정. `recommendation.save.allow-all-not-provided-health: true`로 바꾸면 허용 (판단은 `HealthSavePolicy` 한 곳) |
 | 남의 추천 조회 | 404 (존재 숨김) | v0.5 8장 8번 제안 |
-| 추천 계산(N4)이 아직 없음 | 저장만 503 `RECOMMENDATION_UNAVAILABLE`, 목록·상세는 동작 | 아래 "N4 연결" |
+| 추천 계산 엔진을 제거한 경우 | 저장만 503 `RECOMMENDATION_UNAVAILABLE`, 목록·상세는 동작 | 정상 구성에서는 규칙 v0.1 엔진 연결 |
 | 저장 당시 문장(reasonTexts) | 같이 저장 | 규칙이 바뀌어도 그때 보여 준 문장 그대로 다시 표시 |
 
 ## N4 연결 (경진 님 코드가 들어오면)
 
 저장 코드는 `recommendation.saved.port.RecommendationCalculator` 인터페이스만 본다.
 N4의 DTO·서비스와 어댑터는 [추천 계산 기반 구조](recommendation-calculation.md)에 준비되어 있다.
-실제 `RecommendationEngine` 구현 빈이 등록되면 어댑터가 연결된다. 엔진이 없는 현재는 저장 API의 503을 유지한다.
+실제 `RuleBasedRecommendationEngine`이 등록되어 N4와 같은 계산으로 저장한다. 엔진이 없는 구성에서는 기존 503을 유지한다.
 저장 코드·테스트는 고치지 않는다. 아래는 연결 구조 예시이다.
 
 ```java
