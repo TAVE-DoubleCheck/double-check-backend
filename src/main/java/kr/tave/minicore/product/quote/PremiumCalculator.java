@@ -26,4 +26,14 @@ public final class PremiumCalculator {
         }
         return premiumWon * (amount / unitAmountWon);
     }
+
+    /**
+     * 가입금액이 기준단위금액의 배수가 아닐 때(예: 당뇨안심 500만 원, 요율표 단위 1,000만 원) 쓰는 비례 계산.
+     * 월 보험료 = premium_won × 가입금액 ÷ 기준단위금액, 원 미만 버림.
+     * 단순화: 실제 끝수 처리 규칙(원 미만 처리)은 산출방법서 확인 필요. 현재 데이터(100원 단위 요율 × 0.5배)에서는 끝수가 생기지 않는다.
+     * 가입 단위(배수) 검사는 호출하는 쪽(QuoteService의 상품별 한도)에서 먼저 한다.
+     */
+    public static long proportional(long premiumWon, long unitAmountWon, long amount) {
+        return Math.multiplyExact(premiumWon, amount) / unitAmountWon;
+    }
 }
