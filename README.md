@@ -82,6 +82,7 @@ API 원문 ─▶ raw_api_response (호출마다 저장)
 | `RuleBasedRecommendationEngineTest` · `RecommendationApiIntegrationTest` | 규칙 v0.1 순위·예산 경계, 실제 남녀 요율·최장 납입기간·80세 만기, 건강정보 오류 로그 보호, 실제 추천 저장 연동 |
 | `ContractApplyIntegrationTest` | seed 위에서 보험료 계산 → 가입: 계약·이력·1회차 청구서 함께 저장, 80세납 플랜 저장, 보험료 불일치 409(저장 없음), 400·401·403 |
 | `InsuranceFlowIntegrationTest` | 실제 회원가입·로그인 → 보험료 조회·가입·첫 납부 → 월말 자동이체·날짜 이동 → 장부 검사. 중복 요청·납입 합계·불일치 0건 검증 ([실행·범위](docs/insurance-flow-test.md)) |
+| `EstimateEngineComparisonIntegrationTest` | 표준형·50%형 10년납의 1·3·5·7·10년 예상 납입액·잔여액과 실제 청구서·ledger 대조. 주년 경계·월말·완납 후 추가 청구 방지 ([실행·기준](docs/estimate-engine-comparison.md)) |
 | `ContractQueryIntegrationTest` | 내 계약만 목록, 상세 스냅샷·다음 청구서, 청구서·이력 순서, 남의 계약 404, 직원 조회, 401 |
 | `PremiumScheduleTest` | 납입기일(말일 계약 포함)·유예 마감(다다음 달 말일)·실효일 |
 | `PaymentApiIntegrationTest` | 1회차 납부 → 계약 성립 + 장부, 이중 납부 409, 남의 청구서 404, 마감·회차 순서 409, 마지막 회차 납입완료, 자동이체 설정 |
