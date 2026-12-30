@@ -1,6 +1,7 @@
 package kr.tave.minicore.compare;
 
 import kr.tave.minicore.simulator.JoinType;
+import kr.tave.minicore.simulator.SurrenderType;
 
 import java.util.Optional;
 
@@ -11,8 +12,6 @@ import java.util.Optional;
  * @param toAge 만기 나이. 종신이면 null. 당뇨안심은 80세 만기로 고정 (추천 계산과 같은 기준, 단순화)
  */
 record CompareProduct(JoinType joinType, SurrenderType surrenderType, Integer toAge) {
-
-    enum SurrenderType { STANDARD, HALF }
 
     private static final String WHOLE_LIFE_TERM_CODE = "99";
     private static final String DIABETES = "4007200";

@@ -3,6 +3,7 @@ package kr.tave.minicore.compare;
 import kr.tave.minicore.product.domain.Sex;
 import kr.tave.minicore.simulator.ExampleBasis;
 import kr.tave.minicore.simulator.JoinType;
+import kr.tave.minicore.simulator.SurrenderType;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -36,7 +37,7 @@ public record CompareResponse(Condition condition, List<Column> columns, List<St
             List<String> coverages,
             String premiumWaiver,
             JoinType joinType,
-            CompareProduct.SurrenderType surrenderType,
+            SurrenderType surrenderType,
             SurrenderRate surrenderRateAt10y,
             boolean simulationSupported,
             boolean subscribable) {

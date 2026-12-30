@@ -28,7 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 예상 계산 v0를 실제 적재본 덤프(seed) 위에서 검증한다 (명세 7장 통합 테스트).
+ * 예상 계산을 실제 적재본 덤프(seed) 위에서 검증한다 (명세 7장 통합 테스트).
  * 업무 날짜 2026-11-27 고정 → 1986-10-01생 = 보험나이 40세 (만 40년 1월 26일, 끝수 버림).
  *
  * 핵심 확인(명세 8장 #6): DB 요율로 계산한 월 보험료가 예시표 역산값 18,190 / 16,580과 같은지.
@@ -140,14 +140,64 @@ class SimulatorApiIntegrationTest {
     }
 
     @Test
-    void v1_필드는_null_이고_clauses는_빈_배열() throws Exception {
+    void 실제_부담과_유리한_유형은_명세_6장_표와_같다() throws Exception {
         exampleEstimate()
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.points[0].standard.netCost").value(nullValue()))
-                .andExpect(jsonPath("$.points[0].halfSurrender.netCost").value(nullValue()))
-                .andExpect(jsonPath("$.points[0].betterIfSurrender").value(nullValue()))
+                // 1년: 두 유형 모두 환급금 0 → 낸 돈이 그대로 부담, 보험료가 싼 50%형이 유리
+                .andExpect(jsonPath("$.points[0].standard.netCost").value(218_280))
+                .andExpect(jsonPath("$.points[0].halfSurrender.netCost").value(198_960))
+                .andExpect(jsonPath("$.points[0].betterIfSurrender").value("HALF"))
+                // 10년: 납입기간 중이라 50%형 환급금이 절반 → 표준형이 유리
+                .andExpect(jsonPath("$.points[4].standard.netCost").value(390_220))
+                .andExpect(jsonPath("$.points[4].halfSurrender.netCost").value(1_093_310))
+                .andExpect(jsonPath("$.points[4].betterIfSurrender").value("STANDARD"))
+                // 30년(납입 완료): 환급금이 같아지므로 덜 낸 50%형이 유리. 음수 = 낸 돈보다 많이 받음
+                .andExpect(jsonPath("$.points[6].standard.netCost").value(-132_200))
+                .andExpect(jsonPath("$.points[6].halfSurrender.netCost").value(-711_800))
+                .andExpect(jsonPath("$.points[6].betterIfSurrender").value("HALF"))
                 .andExpect(jsonPath("$.clauses").isArray())
                 .andExpect(jsonPath("$.clauses").isEmpty());
+    }
+
+    @Test
+    void 설명_문장은_응답의_숫자와_같은_값으로_만든다() throws Exception {
+        exampleEstimate()
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.points[0].description")
+                        .value("1년 후 해약하면 두 유형 모두 돌려받는 돈이 없어요."))
+                .andExpect(jsonPath("$.points[4].description")
+                        .value("10년 후 해약하면 표준형은 낸 돈보다 390,220원 적게 돌려받아요. "
+                                + "50%지급형은 낸 돈보다 1,093,310원 적게 돌려받아요."))
+                .andExpect(jsonPath("$.points[6].description")
+                        .value("30년 후 해약하면 표준형은 낸 돈보다 132,200원 많이 돌려받아요. "
+                                + "50%지급형은 낸 돈보다 711,800원 많이 돌려받아요."));
+    }
+
+    @Test
+    void 금액을_모르면_실제_부담은_null이고_설명은_환급률만_말한다() throws Exception {
+        // 30년납이지만 가입금액이 예시(1,000만)와 다름 → 금액으로 환산하지 않는다
+        estimate("GENERAL", "1986-10-01", "30", "20000000")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.points[4].standard.netCost").value(nullValue()))
+                .andExpect(jsonPath("$.points[4].betterIfSurrender").value(nullValue()))
+                .andExpect(jsonPath("$.points[4].description")
+                        .value("예시 조건에서는 10년 후 해약하면 표준형은 낸 돈의 82.1%, 50%지급형은 45.0%를 돌려받아요. "
+                                + "내 조건의 실제 금액은 달라요."));
+    }
+
+    @Test
+    void 공시_예시가_없으면_설명은_낸_돈만_말한다() throws Exception {
+        // 10년납은 예시표가 없다. 1,000만 10년납 월 보험료 × 12개월
+        String body = estimate("GENERAL", "1986-10-01", "10", "10000000")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.points[0].standard.netCost").value(nullValue()))
+                .andExpect(jsonPath("$.points[0].betterIfSurrender").value(nullValue()))
+                .andReturn().getResponse().getContentAsString();
+        var point = new com.fasterxml.jackson.databind.ObjectMapper().readTree(body).path("points").path(0);
+        assertThat(point.path("description").asText()).isEqualTo(String.format(
+                "이 조건에 맞는 해약환급금 공시 예시가 없어요. 1년 후까지 내는 돈은 표준형 %,d원, 50%%지급형 %,d원이에요.",
+                point.path("standard").path("paidTotal").asLong(),
+                point.path("halfSurrender").path("paidTotal").asLong()));
     }
 
     @Test

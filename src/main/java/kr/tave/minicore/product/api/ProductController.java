@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import kr.tave.minicore.common.error.ApiException;
 import kr.tave.minicore.common.error.ErrorCode;
 import kr.tave.minicore.product.domain.Sex;
+import kr.tave.minicore.product.domain.ProductCategory;
 import kr.tave.minicore.product.quote.PayTermPlan;
 import kr.tave.minicore.product.query.ProductQueryService;
 import kr.tave.minicore.product.quote.QuoteService;
@@ -32,10 +33,11 @@ public class ProductController {
         this.quote = quote;
     }
 
-    @Operation(summary = "상품 목록 (오늘 유효 버전이 있는 상품, subscribable로 1단계 가입 가능 구분)")
+    @Operation(summary = "상품 목록 (오늘 유효 버전이 있는 상품, subscribable로 1단계 가입 가능 구분)",
+            description = "category=WHOLE_LIFE|DISEASE로 상품군만 볼 수 있습니다. 생략하면 전체")
     @GetMapping
-    public List<ProductSummaryResponse> list() {
-        return query.list();
+    public List<ProductSummaryResponse> list(@RequestParam(required = false) ProductCategory category) {
+        return query.list(category);
     }
 
     @Operation(summary = "상품 상세 (버전·가입나이 범위·선택 가능 조합·보장 문단)")

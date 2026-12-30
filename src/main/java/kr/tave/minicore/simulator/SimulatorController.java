@@ -23,7 +23,7 @@ public class SimulatorController {
         this.estimate = estimate;
     }
 
-    @Operation(summary = "예상 계산 v0 (두 유형 월 보험료 + 1·3·5·7·10·20년·납입완료 시점별 낸 돈·남은 돈·해약환급금·사망보험금. "
+    @Operation(summary = "예상 계산 (두 유형 월 보험료 + 1·3·5·7·10·20년·납입완료 시점별 낸 돈·남은 돈·해약환급금·사망보험금. "
             + "날짜 YYYY-MM-DD, 금액 원 단위 정수, 납입기간 10|15|20|30)")
     @GetMapping("/estimate")
     public EstimateResponse estimate(
