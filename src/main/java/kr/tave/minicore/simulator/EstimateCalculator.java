@@ -78,6 +78,11 @@ public final class EstimateCalculator {
         return exact ? ExampleBasis.EXAMPLE_EXACT : ExampleBasis.REFERENCE_RATE;
     }
 
+    /** 공시 시점 목록 (계약 해약 예상에서도 같은 시점을 쓴다) */
+    public static List<Integer> checkYears(int payTermYears) {
+        return elapsedYearsOf(payTermYears);
+    }
+
     static List<Integer> elapsedYearsOf(int payTermYears) {
         List<Integer> years = new ArrayList<>();
         for (int y : CHECK_YEARS) {

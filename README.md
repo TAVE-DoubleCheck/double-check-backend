@@ -224,6 +224,7 @@ Swagger에서는 오른쪽 위 **Authorize** 버튼에 토큰을 붙여 넣는�
 | GET | `/api/contracts/{id}` | 고객·직원 | 상세: 가입 시점 스냅샷 + 현재 상태 + 다음에 낼 청구서(`nextBill`) |
 | GET | `/api/contracts/{id}/bills` | 고객·직원 | 청구서 전체 (1회차부터) |
 | GET | `/api/contracts/{id}/history` | 고객·직원 | 상태 이력 (오래된 순) |
+| GET | `/api/contracts/{id}/surrender-estimate` | 고객·직원 | 지금·나중에 해약하면 얼마인지 (읽기 전용, 공시 예시 기준) → `docs/surrender-estimate.md` |
 | PATCH | `/api/contracts/{id}/auto-debit` | 고객 | 자동이체 켜기/끄기 `{ "enabled": true }` |
 | POST | `/api/bills/{billId}/pay` | 고객 | 보험료 납부. 1회차면 계약 성립, 마지막 회차면 납입완료. 장부 입금 기록 |
 
