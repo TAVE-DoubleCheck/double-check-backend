@@ -128,7 +128,7 @@ class ProductFieldsIntegrationTest {
                 .andExpect(jsonPath("$.surrenderType").value("STANDARD"))
                 .andExpect(jsonPath("$.simulationSupported").value(true))
                 .andExpect(jsonPath("$.surrenderExampleAvailable").value(true))
-                // 약관 요약 조회 API가 아직 없다
+                // 이 테스트는 요약 시드를 넣지 않는다 (요약이 있을 때는 ProductSummaryIntegrationTest)
                 .andExpect(jsonPath("$.summaryAvailable").value(false));
     }
 

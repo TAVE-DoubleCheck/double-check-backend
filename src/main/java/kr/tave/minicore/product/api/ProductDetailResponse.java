@@ -19,7 +19,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * @param surrenderType             STANDARD(표준형) / HALF(50%지급형). 종신 4종만 값이 있고 나머지는 null
  * @param simulationSupported       [보험 시뮬레이션 해보기] 버튼을 보여 줄 수 있는가
  * @param surrenderExampleAvailable 상품요약서의 해약환급금 예시표 데이터가 있는가
- * @param summaryAvailable          검수된 약관 요약이 있는가. 요약 조회 API가 생기기 전까지 항상 false
+ * @param summaryAvailable          이 버전에 검수를 마친 약관 요약이 있는가 (있으면 GET .../summary 호출 가능)
  */
 public record ProductDetailResponse(
         String productCode,

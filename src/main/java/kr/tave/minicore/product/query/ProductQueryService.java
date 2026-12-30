@@ -16,6 +16,7 @@ import kr.tave.minicore.product.repository.CoverageRepository;
 import kr.tave.minicore.product.repository.PremiumRateRepository;
 import kr.tave.minicore.product.repository.ProductRepository;
 import kr.tave.minicore.product.repository.ProductVersionRepository;
+import kr.tave.minicore.product.summary.ProductSummaryRepository;
 import kr.tave.minicore.simulator.JoinType;
 import kr.tave.minicore.simulator.SurrenderExampleRepository;
 import org.springframework.stereotype.Service;
@@ -36,9 +37,6 @@ public class ProductQueryService {
 
     static final String INSURE_TERM_NOTE = "코드는 가입나이 기준 만기까지 남은 연수. 99=종신";
 
-    /** 약관 요약 조회 API(N1)가 아직 없다. 생기면 검수 완료 요약이 있는지로 바꾼다 */
-    private static final boolean SUMMARY_AVAILABLE = false;
-
     private final ProductRepository products;
     private final ProductVersionRepository versions;
     private final PremiumRateRepository rates;
@@ -47,11 +45,13 @@ public class ProductQueryService {
     private final QuoteProperties quoteProps;
     private final ClockService clock;
     private final SurrenderExampleRepository surrenderExamples;
+    private final ProductSummaryRepository summaries;
 
     public ProductQueryService(ProductRepository products, ProductVersionRepository versions,
                                PremiumRateRepository rates, CoverageRepository coverages,
                                ProductProperties productProps, QuoteProperties quoteProps, ClockService clock,
-                               SurrenderExampleRepository surrenderExamples) {
+                               SurrenderExampleRepository surrenderExamples,
+                               ProductSummaryRepository summaries) {
         this.products = products;
         this.versions = versions;
         this.rates = rates;
@@ -60,6 +60,7 @@ public class ProductQueryService {
         this.quoteProps = quoteProps;
         this.clock = clock;
         this.surrenderExamples = surrenderExamples;
+        this.summaries = summaries;
     }
 
     /** 상품군을 가리지 않는 전체 목록 */
@@ -136,7 +137,7 @@ public class ProductQueryService {
                 JoinType.surrenderTypeOf(productCode).orElse(null),
                 simulationSupported(productCode),
                 surrenderExamples.findByProductCode(productCode).isPresent(),
-                SUMMARY_AVAILABLE);
+                summaries.existsReviewed(versionId));
     }
 
     /** 시뮬레이션은 가입 종류·해약환급금 유형 매핑이 있는 종신 4종만 지원한다 */

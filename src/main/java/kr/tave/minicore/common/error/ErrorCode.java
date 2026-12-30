@@ -65,6 +65,8 @@ public enum ErrorCode {
 
     // 상품 비교 (BE A, v0.5 N3): 비교할 상품이 2~3개가 아님
     COMPARE_COUNT_INVALID(HttpStatus.BAD_REQUEST),
+    // 약관 요약 (BE A, v0.5 N1): 오늘 유효한 버전에 검수 완료(REVIEWED) 요약이 없음. 초안만 있어도 404
+    SUMMARY_NOT_FOUND(HttpStatus.NOT_FOUND),
 
     // 장부 검사 (경진): 없는 검사 실행 id, 또는 검사 기록이 아직 없음
     RECONCILIATION_RUN_NOT_FOUND(HttpStatus.NOT_FOUND),
