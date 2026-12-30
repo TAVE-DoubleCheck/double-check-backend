@@ -129,6 +129,7 @@ docker compose exec -T postgres psql -U insurance -d insurance -f - < checks/01_
 | GET | `/api/products` | 오늘(업무 날짜) 유효 버전이 있는 상품 목록. `subscribable`로 1단계 가입 가능 구분 |
 | GET | `/api/products/{code}` | 상세: 버전, 기준단위금액, 가입금액 범위, 성별 가입나이 범위, 납입 플랜(`payTermPlans`), 보장 문단 |
 | GET | `/api/products/{code}/quote` | 보험료 계산. 파라미터: `birthDate`(YYYY-MM-DD), `sex`(M\|W), `insureTermCode`, `amount`(원), 그리고 **`payTermYears` 또는 `payTermPlan` 중 정확히 하나** (`FIXED_YEARS_<년수>` \| `TO_AGE_<나이>`, 예: `TO_AGE_80`) |
+| GET | `/api/products/compare` | 상품 2~3개를 같은 조건으로 비교. 조건에 안 맞는 상품은 그 열만 `available: false` → `docs/product-compare.md` |
 
 ### 납입 플랜 (payTermPlans)
 
@@ -223,6 +224,7 @@ Swagger에서는 오른쪽 위 **Authorize** 버튼에 토큰을 붙여 넣는�
 | GET | `/api/contracts/{id}` | 고객·직원 | 상세: 가입 시점 스냅샷 + 현재 상태 + 다음에 낼 청구서(`nextBill`) |
 | GET | `/api/contracts/{id}/bills` | 고객·직원 | 청구서 전체 (1회차부터) |
 | GET | `/api/contracts/{id}/history` | 고객·직원 | 상태 이력 (오래된 순) |
+| GET | `/api/contracts/{id}/surrender-estimate` | 고객·직원 | 지금·나중에 해약하면 얼마인지 (읽기 전용, 공시 예시 기준) → `docs/surrender-estimate.md` |
 | PATCH | `/api/contracts/{id}/auto-debit` | 고객 | 자동이체 켜기/끄기 `{ "enabled": true }` |
 | POST | `/api/bills/{billId}/pay` | 고객 | 보험료 납부. 1회차면 계약 성립, 마지막 회차면 납입완료. 장부 입금 기록 |
 

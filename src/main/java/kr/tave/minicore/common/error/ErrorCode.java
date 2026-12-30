@@ -63,6 +63,9 @@ public enum ErrorCode {
     AGE_NOT_ALLOWED(HttpStatus.BAD_REQUEST),         // 납입기간별 가입나이 밖 (요율표 존재 범위 기준)
     PREMIUM_RATE_NOT_FOUND(HttpStatus.NOT_FOUND),
 
+    // 상품 비교 (BE A, v0.5 N3): 비교할 상품이 2~3개가 아님
+    COMPARE_COUNT_INVALID(HttpStatus.BAD_REQUEST),
+
     // 장부 검사 (경진): 없는 검사 실행 id, 또는 검사 기록이 아직 없음
     RECONCILIATION_RUN_NOT_FOUND(HttpStatus.NOT_FOUND),
     RECONCILIATION_FAILED(HttpStatus.CONFLICT),

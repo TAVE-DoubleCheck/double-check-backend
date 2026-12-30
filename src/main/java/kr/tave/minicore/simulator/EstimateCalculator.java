@@ -62,6 +62,11 @@ public final class EstimateCalculator {
         return points;
     }
 
+    /** 한 시점의 해약환급금 (상품 비교에서도 같은 규칙을 쓴다) */
+    public static Surrender surrenderAt(Condition condition, ExampleSet example, int elapsedYears) {
+        return surrenderAt(example, basisOf(condition, example), elapsedYears);
+    }
+
     /** 예시표 적용 기준 (명세 4장 표): 납입기간 다름 → 없음 / 같고 나머지 조건도 같음 → 정확 / 같지만 조건 다름 → 참고 */
     static ExampleBasis basisOf(Condition c, ExampleSet example) {
         if (c.payTermYears() != example.payTermYears()) {
@@ -71,6 +76,11 @@ public final class EstimateCalculator {
                 && c.insuranceAge() == example.joinAge()
                 && c.amount() == example.sumInsuredWon();
         return exact ? ExampleBasis.EXAMPLE_EXACT : ExampleBasis.REFERENCE_RATE;
+    }
+
+    /** 공시 시점 목록 (계약 해약 예상에서도 같은 시점을 쓴다) */
+    public static List<Integer> checkYears(int payTermYears) {
+        return elapsedYearsOf(payTermYears);
     }
 
     static List<Integer> elapsedYearsOf(int payTermYears) {
