@@ -7,9 +7,8 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * 예상 계산 응답 (명세 5장). 모양은 v0부터 최종 형태로 고정 —
- * v1 필드(netCost·betterIfSurrender·clauses)는 null·빈 배열로 내려주고 FE는 처음부터 이 모양으로 화면을 짠다.
- * null을 생략하지 않고 그대로 직렬화해야 하므로 @JsonInclude(NON_NULL)를 붙이지 않는다.
+ * 예상 계산 응답 (명세 5장). 값이 없는 칸은 null로 내려간다 (생략하지 않으므로 @JsonInclude(NON_NULL)를 붙이지 않는다).
+ * netCost·betterIfSurrender·description은 채워서 내려준다. clauses는 아직 빈 배열이다.
  */
 public record EstimateResponse(
         LocalDate basisDate,
@@ -35,10 +34,16 @@ public record EstimateResponse(
     public record ExampleCondition(String sex, int age, long amount, int payTermYears, String source) {
     }
 
+    /**
+     * @param betterIfSurrender 이 시점에 해약하면 실제 부담(netCost)이 작은 쪽: STANDARD | HALF | SAME.
+     *                          금액을 알 수 없으면 null
+     * @param description       화면에 그대로 보여 줄 설명 문장 (고정 템플릿, AI 아님)
+     */
     public record Point(int elapsedYears, boolean paidUp, PlanPoint standard, PlanPoint halfSurrender,
-                        String betterIfSurrender) {
+                        String betterIfSurrender, String description) {
     }
 
+    /** @param netCost 실제 부담 = 낸 돈 − 해약 시 받는 돈. 음수면 이득. 금액을 알 수 없으면 null */
     public record PlanPoint(long paidTotal, long remainingTotal, Surrender surrender, long deathBenefit,
                             Long netCost) {
     }

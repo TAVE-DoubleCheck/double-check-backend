@@ -8,6 +8,7 @@ import kr.tave.minicore.product.api.ProductDetailResponse;
 import kr.tave.minicore.product.api.ProductSummaryResponse;
 import kr.tave.minicore.product.domain.InsureType;
 import kr.tave.minicore.product.domain.Product;
+import kr.tave.minicore.product.domain.ProductCategory;
 import kr.tave.minicore.product.domain.ProductVersion;
 import kr.tave.minicore.product.quote.QuoteProperties;
 import kr.tave.minicore.product.repository.AgeRangeView;
@@ -15,6 +16,8 @@ import kr.tave.minicore.product.repository.CoverageRepository;
 import kr.tave.minicore.product.repository.PremiumRateRepository;
 import kr.tave.minicore.product.repository.ProductRepository;
 import kr.tave.minicore.product.repository.ProductVersionRepository;
+import kr.tave.minicore.simulator.JoinType;
+import kr.tave.minicore.simulator.SurrenderExampleRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +36,9 @@ public class ProductQueryService {
 
     static final String INSURE_TERM_NOTE = "코드는 가입나이 기준 만기까지 남은 연수. 99=종신";
 
+    /** 약관 요약 조회 API(N1)가 아직 없다. 생기면 검수 완료 요약이 있는지로 바꾼다 */
+    private static final boolean SUMMARY_AVAILABLE = false;
+
     private final ProductRepository products;
     private final ProductVersionRepository versions;
     private final PremiumRateRepository rates;
@@ -40,10 +46,12 @@ public class ProductQueryService {
     private final ProductProperties productProps;
     private final QuoteProperties quoteProps;
     private final ClockService clock;
+    private final SurrenderExampleRepository surrenderExamples;
 
     public ProductQueryService(ProductRepository products, ProductVersionRepository versions,
                                PremiumRateRepository rates, CoverageRepository coverages,
-                               ProductProperties productProps, QuoteProperties quoteProps, ClockService clock) {
+                               ProductProperties productProps, QuoteProperties quoteProps, ClockService clock,
+                               SurrenderExampleRepository surrenderExamples) {
         this.products = products;
         this.versions = versions;
         this.rates = rates;
@@ -51,20 +59,34 @@ public class ProductQueryService {
         this.productProps = productProps;
         this.quoteProps = quoteProps;
         this.clock = clock;
+        this.surrenderExamples = surrenderExamples;
     }
 
-    /** 오늘 유효한 버전이 있는 상품만 반환한다 (현재 데이터는 8종 전부). */
+    /** 상품군을 가리지 않는 전체 목록 */
     public List<ProductSummaryResponse> list() {
+        return list(null);
+    }
+
+    /**
+     * 오늘 유효한 버전이 있는 상품만 반환한다.
+     *
+     * @param category null이면 전체. 값이 있으면 그 상품군만 (분류 전인 상품은 빠진다)
+     */
+    public List<ProductSummaryResponse> list(ProductCategory category) {
         Map<String, ProductVersion> effective = versions.findAllEffective(clock.today()).stream()
                 .collect(Collectors.toMap(ProductVersion::getProductCode, Function.identity()));
 
         return products.findAllByOrderByProductCode().stream()
                 .filter(p -> effective.containsKey(p.getProductCode()))
+                .filter(p -> category == null || p.getCategory() == category)
                 .map(p -> {
                     ProductVersion v = effective.get(p.getProductCode());
                     return new ProductSummaryResponse(p.getProductCode(), p.getShortName(), p.getFullName(),
                             insureTypeOf(v.getId()), productProps.isSubscribable(p.getProductCode()),
-                            v.getId(), v.getEffectiveFrom());
+                            v.getId(), v.getEffectiveFrom(), p.getCategory(),
+                            JoinType.ofProductCode(p.getProductCode()).orElse(null),
+                            JoinType.surrenderTypeOf(p.getProductCode()).orElse(null),
+                            simulationSupported(p.getProductCode()));
                 })
                 .toList();
     }
@@ -108,7 +130,18 @@ public class ProductQueryService {
                 coverages.findByVersionIdOrderBySourceLineNo(versionId).stream()
                         .map(c -> new ProductDetailResponse.CoverageDto(
                                 c.getSourceLineNo(), c.getBenefitName(), c.getConditionText(), c.isNote()))
-                        .toList());
+                        .toList(),
+                product.getCategory(),
+                JoinType.ofProductCode(productCode).orElse(null),
+                JoinType.surrenderTypeOf(productCode).orElse(null),
+                simulationSupported(productCode),
+                surrenderExamples.findByProductCode(productCode).isPresent(),
+                SUMMARY_AVAILABLE);
+    }
+
+    /** 시뮬레이션은 가입 종류·해약환급금 유형 매핑이 있는 종신 4종만 지원한다 */
+    private static boolean simulationSupported(String productCode) {
+        return JoinType.ofProductCode(productCode).isPresent();
     }
 
     private InsureType insureTypeOf(long versionId) {

@@ -2,6 +2,8 @@ package kr.tave.minicore.product.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.Immutable;
@@ -28,6 +30,11 @@ public class Product {
     @Column(name = "terms_code")
     private String termsCode;
 
+    /** 상품군 (V10). 분류 전(시드 미적용)이면 null */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "category")
+    private ProductCategory category;
+
     protected Product() {
     }
 
@@ -45,5 +52,9 @@ public class Product {
 
     public String getTermsCode() {
         return termsCode;
+    }
+
+    public ProductCategory getCategory() {
+        return category;
     }
 }

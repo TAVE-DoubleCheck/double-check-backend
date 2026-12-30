@@ -150,16 +150,27 @@ public class EstimateService {
     }
 
     private static EstimateResponse.Point toResponsePoint(EstimateCalculator.Point p) {
-        return new EstimateResponse.Point(p.elapsedYears(), p.paidUp(),
-                toResponsePlanPoint(p.standard()), toResponsePlanPoint(p.halfSurrender()),
-                null); // betterIfSurrender는 v1 (netCost가 생겨야 비교 가능)
+        EstimateResponse.PlanPoint standard = toResponsePlanPoint(p.standard());
+        EstimateResponse.PlanPoint half = toResponsePlanPoint(p.halfSurrender());
+        return new EstimateResponse.Point(p.elapsedYears(), p.paidUp(), standard, half,
+                betterIfSurrender(standard.netCost(), half.netCost()), EstimateDescriptions.of(p));
     }
 
     private static EstimateResponse.PlanPoint toResponsePlanPoint(EstimateCalculator.PlanPoint p) {
+        Long amount = p.surrender().amount();
         return new EstimateResponse.PlanPoint(p.paidTotal(), p.remainingTotal(),
-                new EstimateResponse.Surrender(p.surrender().basis(), p.surrender().amount(), p.surrender().rate()),
+                new EstimateResponse.Surrender(p.surrender().basis(), amount, p.surrender().rate()),
                 p.deathBenefit(),
-                null); // netCost는 v1
+                amount == null ? null : p.paidTotal() - amount);
+    }
+
+    /** 해약하지 않으면 사망보험금이 같으므로, 해약했을 때의 실제 부담만 비교한다 (명세 4장) */
+    private static String betterIfSurrender(Long standardNetCost, Long halfNetCost) {
+        if (standardNetCost == null || halfNetCost == null) {
+            return null;
+        }
+        int compared = Long.compare(standardNetCost, halfNetCost);
+        return compared == 0 ? "SAME" : (compared < 0 ? SurrenderType.STANDARD : SurrenderType.HALF).name();
     }
 
     /** 0.0205 → "2.05" (화면 표기용) */

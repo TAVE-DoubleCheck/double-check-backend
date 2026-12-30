@@ -1,5 +1,8 @@
 package kr.tave.minicore.simulator;
 
+import java.util.Arrays;
+import java.util.Optional;
+
 /**
  * 가입 종류 → 상품 코드 매핑 (명세 7장: 매핑은 한 곳에).
  * 코드는 보험료 API 상품코드(product.product_code)다. 약관코드 P4000xx 아님 — seed/product_seed.sql 참고.
@@ -26,5 +29,18 @@ public enum JoinType {
 
     public String halfSurrenderCode() {
         return halfSurrenderCode;
+    }
+
+    /** 상품코드 → 가입 종류. 종신 4종이 아니면 empty */
+    public static Optional<JoinType> ofProductCode(String productCode) {
+        return Arrays.stream(values())
+                .filter(t -> t.standardCode.equals(productCode) || t.halfSurrenderCode.equals(productCode))
+                .findFirst();
+    }
+
+    /** 상품코드 → 해약환급금 유형. 종신 4종이 아니면 empty */
+    public static Optional<SurrenderType> surrenderTypeOf(String productCode) {
+        return ofProductCode(productCode)
+                .map(t -> t.standardCode.equals(productCode) ? SurrenderType.STANDARD : SurrenderType.HALF);
     }
 }
