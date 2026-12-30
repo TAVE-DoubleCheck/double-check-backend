@@ -38,6 +38,16 @@ public interface PremiumRateRepository extends JpaRepository<PremiumRate, Premiu
                                   @Param("payTermYears") short payTermYears,
                                   @Param("insureTermCode") String insureTermCode);
 
+    /** 버전·성별·보험나이·보험기간으로 고를 수 있는 납입년수 (상품 비교: 납입기간 선택지) */
+    @Query("""
+            select distinct r.id.payTermYears
+              from PremiumRate r
+             where r.id.versionId = :versionId and r.id.sex = :sex
+               and r.id.joinAge = :joinAge and r.id.insureTermCode = :insureTermCode
+             order by r.id.payTermYears""")
+    List<Short> findPayTermYears(@Param("versionId") long versionId, @Param("sex") Character sex,
+                                 @Param("joinAge") short joinAge, @Param("insureTermCode") String insureTermCode);
+
     /** 버전의 기준단위금액 DISTINCT (현재 데이터는 1,000만 원 1종류여야 한다) */
     @Query("select distinct r.unitAmountWon from PremiumRate r where r.id.versionId = :versionId")
     List<Long> findDistinctUnitAmounts(@Param("versionId") long versionId);

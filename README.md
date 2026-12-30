@@ -129,6 +129,7 @@ docker compose exec -T postgres psql -U insurance -d insurance -f - < checks/01_
 | GET | `/api/products` | 오늘(업무 날짜) 유효 버전이 있는 상품 목록. `subscribable`로 1단계 가입 가능 구분 |
 | GET | `/api/products/{code}` | 상세: 버전, 기준단위금액, 가입금액 범위, 성별 가입나이 범위, 납입 플랜(`payTermPlans`), 보장 문단 |
 | GET | `/api/products/{code}/quote` | 보험료 계산. 파라미터: `birthDate`(YYYY-MM-DD), `sex`(M\|W), `insureTermCode`, `amount`(원), 그리고 **`payTermYears` 또는 `payTermPlan` 중 정확히 하나** (`FIXED_YEARS_<년수>` \| `TO_AGE_<나이>`, 예: `TO_AGE_80`) |
+| GET | `/api/products/compare` | 상품 2~3개를 같은 조건으로 비교. 조건에 안 맞는 상품은 그 열만 `available: false` → `docs/product-compare.md` |
 
 ### 납입 플랜 (payTermPlans)
 
