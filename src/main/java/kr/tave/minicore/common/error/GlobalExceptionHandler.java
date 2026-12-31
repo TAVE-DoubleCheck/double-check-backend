@@ -10,6 +10,8 @@ package kr.tave.minicore.common.error;
 //   - ApiException의 details를 응답에 실음
 //   - JSON 읽기 실패 원인을 warn 로그로 남김 (응답에는 계속 숨김)
 //   - INTERNAL_ERROR 문자열 → ErrorCode.INTERNAL_ERROR
+//
+// 변경 (#72): 업로드 크기 초과(413) 응답 code를 VALIDATION_ERROR → DOCUMENT_INVALID (상태 413 유지).
 //   IllegalArgumentException은 일부러 매핑하지 않는다: 서버 버그(적재 Normalizer 등)로도 나므로 500이 맞다.
 
 import org.slf4j.Logger;
@@ -127,7 +129,8 @@ public class GlobalExceptionHandler {
     /**
      * #31: 스프링이 거절한 4xx 요청을 우리 오류 형식으로 바꾼다.
      * 상태와 헤더(405의 Allow, 415의 Accept 등)는 스프링 값을 그대로 쓰고, code·message만 우리 것으로 채운다.
-     * 따로 코드를 두지 않은 4xx(406, 413 업로드 초과 등)는 상태는 유지하고 code만 VALIDATION_ERROR로 묶는다.
+     * 따로 코드를 두지 않은 4xx(406 등)는 상태는 유지하고 code만 VALIDATION_ERROR로 묶는다.
+     * #72: 413 업로드 초과는 DOCUMENT_INVALID (상태 413 유지).
      */
     private static ResponseEntity<ErrorResponse> springClientError(org.springframework.web.ErrorResponse springError) {
         HttpStatusCode status = springError.getStatusCode();
@@ -136,6 +139,8 @@ public class GlobalExceptionHandler {
         ErrorResponse body = switch (status.value()) {
             case 404 -> ErrorResponse.of(ErrorCode.NOT_FOUND, "요청한 주소를 찾을 수 없습니다.");
             case 405 -> ErrorResponse.of(ErrorCode.METHOD_NOT_ALLOWED, "이 주소에서 지원하지 않는 HTTP 메서드입니다.");
+            // #72: 업로드 크기 초과(multipart 10MB/11MB). 상태는 413 그대로, code는 서류 오류로 통일
+            case 413 -> ErrorResponse.of(ErrorCode.DOCUMENT_INVALID, "서류는 10MB 이하 PDF만 올릴 수 있습니다.");
             case 415 -> ErrorResponse.of(ErrorCode.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 Content-Type입니다.");
             default -> ErrorResponse.of(ErrorCode.VALIDATION_ERROR, "요청을 처리할 수 없습니다.");
         };
