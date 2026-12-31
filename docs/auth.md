@@ -83,12 +83,14 @@ public ClaimResponse approve(@PathVariable long id, @AuthenticationPrincipal Log
 
 ## 직원 계정
 
-회원가입 API로는 고객만 만든다. 직원은 앱 기동 시 `AdminAccountInitializer`가 없으면 1개 만든다.
+회원가입 API로는 고객만 만든다. 직원은 앱 기동 시 `AdminAccountInitializer`가 없으면 2개 만든다 (판정·접수한 직원은 같은 청구를 승인할 수 없어 시연에 2명 필요).
 
 | 설정 | 기본값 | `.env`로 바꾸기 |
 | --- | --- | --- |
-| 이메일 | `admin@doublecheck.local` | `ADMIN_EMAIL` |
-| 비밀번호 | `admin1234!` | `ADMIN_PASSWORD` |
+| 직원 1 이메일 | `admin@doublecheck.local` | `ADMIN_EMAIL` |
+| 직원 1 비밀번호 | `admin1234!` | `ADMIN_PASSWORD` |
+| 직원 2 이메일 | `reviewer@doublecheck.local` | `ADMIN2_EMAIL` |
+| 직원 2 비밀번호 | `reviewer1234!` | `ADMIN2_PASSWORD` |
 
 이미 같은 이메일이 있으면 아무것도 하지 않는다 (비밀번호도 덮어쓰지 않음).
 

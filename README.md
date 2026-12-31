@@ -225,7 +225,7 @@ Swagger에서는 오른쪽 위 **Authorize** 버튼에 토큰을 붙여 넣는�
 - 공개 주소: 회원가입·로그인, `GET /api/products/**`, `GET /api/simulator/**`, `POST /api/recommendations`, Swagger, `/actuator/health`. 직원 전용: `/api/admin/**`. 그 외는 로그인 필요
 - 공개 경로는 HTTP 메서드별로 구분한다. 추천 저장(`/api/me/recommendations`)과 찜은 로그인 필요하다.
 - `GET /api/simulator/estimate`와 공개 `POST /api/recommendations`가 구현되어 있다. 추천은 [규칙 v0.1과 최소 가입금액·최장 납입기간](docs/recommendation-calculation.md)으로 계산하며, DB 저장 없이 상위 3개와 실제 계산 조건을 반환한다.
-- 직원 계정은 앱 기동 시 자동 생성 (기본 `admin@doublecheck.local` / `admin1234!`, `.env`의 `ADMIN_EMAIL`·`ADMIN_PASSWORD`로 변경)
+- 직원 계정은 앱 기동 시 2개 자동 생성: `admin@doublecheck.local` / `admin1234!`(`ADMIN_EMAIL`·`ADMIN_PASSWORD`), `reviewer@doublecheck.local` / `reviewer1234!`(`ADMIN2_EMAIL`·`ADMIN2_PASSWORD`)
 
 ## 계약 API (가입 신청·조회)
 

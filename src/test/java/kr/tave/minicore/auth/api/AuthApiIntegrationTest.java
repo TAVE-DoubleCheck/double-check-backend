@@ -146,6 +146,17 @@ class AuthApiIntegrationTest {
                 .andExpect(jsonPath("$.role").value("ADMIN"));
     }
 
+    /** #84: 시연용 두 번째 직원(기본값)도 기동 시 만들어지고 ADMIN이다 */
+    @Test
+    void 기동_시_만든_두번째_직원_계정도_ADMIN이다() throws Exception {
+        String token = login("reviewer@doublecheck.local", "reviewer1234!");
+
+        mvc.perform(get("/api/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("ADMIN"))
+                .andExpect(jsonPath("$.email").value("reviewer@doublecheck.local")); // 첫 직원과 다른 계정
+    }
+
     @Test
     void 상품_조회는_로그인_없이_된다() throws Exception {
         mvc.perform(get("/api/products"))
