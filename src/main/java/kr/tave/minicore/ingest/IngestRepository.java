@@ -22,9 +22,11 @@ public class IngestRepository {
         this.jdbc = jdbc;
     }
 
-    public long startLog(String api) {
+    /** @param runId 속한 ingest_run (V16). 없으면 null */
+    public long startLog(String api, Long runId) {
         return jdbc.queryForObject(
-                "INSERT INTO ingest_log(api, status) VALUES (?, 'RUNNING') RETURNING id", Long.class, api);
+                "INSERT INTO ingest_log(api, status, ingest_run_id) VALUES (?, 'RUNNING', ?) RETURNING id",
+                Long.class, api, runId);
     }
 
     public void finishLog(long id, boolean success, int callCount, int rowCount, String message) {
