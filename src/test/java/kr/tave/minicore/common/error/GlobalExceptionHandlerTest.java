@@ -3,6 +3,7 @@ package kr.tave.minicore.common.error;
 // 공통 오류 처리 단위 테스트 (DB·Docker 없이 MockMvc standalone).
 // 요청 본문 오류가 500이 아니라 400 VALIDATION_ERROR로, ApiException은 지정한 코드·상태로 나가는지 확인한다.
 // 추가 (#31): IllegalArgumentException 500 유지, 낙관적 락 409, 잘못된 메서드 405·Content-Type 415, details 응답·생략.
+// 추가 (#72): 업로드 크기 초과는 413 유지 + code DOCUMENT_INVALID.
 //   실제 보안 설정을 거친 404·405·415는 ErrorStatusIntegrationTest에서 확인.
 
 import jakarta.validation.Valid;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.util.List;
 import java.util.Map;
@@ -149,6 +151,14 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.details").doesNotExist());
     }
 
+    /** #72: multipart 한도(10MB) 초과 → 상태 413 그대로, code는 서류 오류. */
+    @Test
+    void 업로드_크기_초과는_413_DOCUMENT_INVALID() throws Exception {
+        mvc.perform(post("/test/too-large"))
+                .andExpect(status().isPayloadTooLarge())
+                .andExpect(jsonPath("$.code").value("DOCUMENT_INVALID"));
+    }
+
     /** 테스트용 요청 본문: 칸 2개 모두 필수. */
     record TestBody(@NotBlank String reason, @NotNull TestType type) {
     }
@@ -195,6 +205,12 @@ class GlobalExceptionHandlerTest {
         String details() {
             throw new ApiException(ErrorCode.INVALID_CONTRACT_STATUS, "점검 실패",
                     Map.of("failedChecks", List.of("COVERAGE_PERIOD")));
+        }
+
+        /** #72: 업로드 한도 초과 흉내 (스프링이 multipart 해석 중 던지는 예외). */
+        @PostMapping("/test/too-large")
+        String tooLarge() {
+            throw new MaxUploadSizeExceededException(10L * 1024 * 1024);
         }
     }
 }

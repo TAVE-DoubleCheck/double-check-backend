@@ -56,6 +56,9 @@ public enum ErrorCode {
     RECOMMENDATION_NOT_FOUND(HttpStatus.NOT_FOUND),       // 없는 추천 또는 남의 추천 (존재를 숨김, v0.5 8장 8번)
     RECOMMENDATION_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE), // 추천 계산(N4)이 아직 연결되지 않음
     PAYOUT_NOT_FOUND(HttpStatus.NOT_FOUND), // #38: 없는 지급건
+    // 청구 서류 (BE C, #72): PDF 아님·빈 파일 400 (크기 초과는 스프링이 413으로 거절하고 code만 이것), 없는 서류·다른 청구의 서류 404
+    DOCUMENT_INVALID(HttpStatus.BAD_REQUEST),
+    DOCUMENT_NOT_FOUND(HttpStatus.NOT_FOUND),
 
     // 시뮬레이터 예상 계산 v0 (명세 3장). 400 셋은 입력 자체가 규칙 밖, 404는 조합은 맞지만 요율표 행이 없음
     PAY_TERM_NOT_SUPPORTED(HttpStatus.BAD_REQUEST),  // v0는 10·15·20·30년납만 (80세납 제외)
