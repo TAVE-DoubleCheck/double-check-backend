@@ -37,7 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * 약관 요약(N1)을 실제 시드 위에서 검증한다. 전부 비로그인 호출.
  *
- * 핵심: 검수를 마친 요약만 화면에 나간다. 시드의 초안(DRAFT)은 404여야 하고,
+ * 핵심: 검수를 마친 요약만 화면에 나간다. 초안(DRAFT)은 404여야 하고,
  * 검수자·검수일 없이는 DB가 REVIEWED를 받아 주지 않아야 한다.
  * 테스트가 상태를 바꾸므로 끝날 때마다 초안으로 되돌린다.
  */
@@ -89,6 +89,8 @@ class ProductSummaryIntegrationTest {
             assertThat(result.getExitCode()).as("%s 복원 실패: %s", file, result.getStderr()).isZero();
         }
         seeded = true;
+        // 시드가 검수 완료(REVIEWED)로 바뀌어도 테스트는 항상 초안에서 시작한다
+        backToDraft();
     }
 
     @AfterEach
@@ -111,7 +113,7 @@ class ProductSummaryIntegrationTest {
     // ---- 검수 전에는 나가지 않는다 ----
 
     @Test
-    void 시드는_전부_초안이라_요약은_404이고_상세의_summaryAvailable은_false() throws Exception {
+    void 초안만_있으면_요약은_404이고_상세의_summaryAvailable은_false() throws Exception {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM product_summary WHERE status = 'DRAFT'", Integer.class))
                 .isEqualTo(4);
         for (String code : SEEDED) {
