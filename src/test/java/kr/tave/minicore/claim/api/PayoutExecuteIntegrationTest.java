@@ -4,6 +4,7 @@ package kr.tave.minicore.claim.api;
 //   준비: 유지 중 계약 → 사망 청구 접수 → 심사 → 승인 = 지급건 PENDING 1,000만 원.
 //   확인: 지급 → 지급건·청구 PAID + 장부 1줄 + 계약 TERMINATED, 두 번째 409, 동시 지급 1건,
 //         장부를 먼저 쓰면 V9 트리거가 거부(순서가 필요한 이유).
+// 추가 (#40): 지급 응답 eventCodes (별표1 + 제24조) 확인.
 
 import kr.tave.minicore.auth.domain.Role;
 import kr.tave.minicore.auth.security.JwtProvider;
@@ -44,6 +45,7 @@ import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -122,7 +124,8 @@ class PayoutExecuteIntegrationTest {
                 .andExpect(jsonPath("$.amount").value(10000000))
                 .andExpect(jsonPath("$.paidOn").value(today.toString()))
                 .andExpect(jsonPath("$.ledgerEntryId").isNumber())
-                .andExpect(jsonPath("$.contractStatus").value("TERMINATED"));
+                .andExpect(jsonPath("$.contractStatus").value("TERMINATED"))
+                .andExpect(jsonPath("$.eventCodes", contains("DEATH_PAID", "CONTRACT_TERMINATED_BY_DEATH"))); // #40
 
         assertThat(jdbc.queryForMap("SELECT status, paid_on, paid_by FROM payout WHERE id = ?", payoutId))
                 .containsEntry("status", "PAID").containsEntry("paid_by", staff.id());

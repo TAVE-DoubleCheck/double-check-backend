@@ -3,11 +3,13 @@ package kr.tave.minicore.claim.service;
 // 새 파일 (#33): 보험금 청구 접수 (장해 = 고객, 사망 = 직원 대리).
 //   흐름: 계약 확인 → 사실 모으기(사고일 당시 상태 등) → 판정 규칙(ClaimEligibility) → 저장 + 이력 1줄
 //   판정 규칙 자체는 ClaimEligibility에 있고, 이 서비스는 DB에서 사실을 모아 넘기기만 한다.
+// 변경 (#40): 접수 실패 details 에 eventCodes (실패 근거 약관 조항 이름표) 추가.
 
 import kr.tave.minicore.auth.repository.UserRepository;
 import kr.tave.minicore.auth.security.LoginUser;
 import kr.tave.minicore.claim.domain.Claim;
 import kr.tave.minicore.claim.domain.ClaimCheck;
+import kr.tave.minicore.claim.domain.ClaimEventCode;
 import kr.tave.minicore.claim.domain.ClaimEligibility;
 import kr.tave.minicore.claim.domain.ClaimHistory;
 import kr.tave.minicore.claim.domain.ClaimStatus;
@@ -135,6 +137,7 @@ public class ClaimIntakeService {
     private static ApiException notAcceptable(List<ClaimCheck> failed) {
         String message = failed.stream().map(ClaimCheck::message).collect(Collectors.joining(" / "));
         List<String> names = failed.stream().map(Enum::name).toList();
-        return new ApiException(ErrorCode.CLAIM_NOT_ACCEPTABLE, message, Map.of("failedChecks", names));
+        return new ApiException(ErrorCode.CLAIM_NOT_ACCEPTABLE, message, Map.of("failedChecks", names,
+                "eventCodes", ClaimEventCode.forChecks(failed))); // #40: 실패 근거 약관 조항 이름표
     }
 }

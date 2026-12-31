@@ -4,6 +4,7 @@ package kr.tave.minicore.claim.api;
 // 변경 (#35): 심사 시작·장해지급률 판정 기록·승인·거절 4개 추가.
 //   /api/admin/** 는 SecurityConfig(BE B)가 ADMIN만 통과시킨다. 처리 직원은 로그인 계정으로 기록.
 // 변경 (#70): 청구 목록(API 5)·상세(API 6) GET 추가.
+// 변경 (#40): 사망 접수 응답에 eventCodes [CLAIM_SUBMITTED].
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -75,7 +76,7 @@ public class AdminClaimController {
         Claim claim = intake.receiveDeath(staff, req.contractId(), req.deathDate(), req.claimantName(),
                 ClaimantRelation.from(req.claimantRelation()));
         return ResponseEntity.created(URI.create("/api/admin/claims/" + claim.getId()))
-                .body(ClaimResponse.from(claim));
+                .body(ClaimResponse.received(claim)); // #40: 접수 이름표 포함
     }
 
     @Operation(summary = "심사 시작", description = "RECEIVED → REVIEWING. 그 밖의 상태면 409 INVALID_CLAIM_STATUS")

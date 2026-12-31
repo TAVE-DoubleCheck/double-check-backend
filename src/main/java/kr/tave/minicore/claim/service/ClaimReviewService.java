@@ -4,10 +4,12 @@ package kr.tave.minicore.claim.service;
 //   승인 결과: 사망 = 지급건(PENDING) 생성 / 장해 = 청구 CLOSED + 계약 납입면제 (건아 ContractStatusService)
 //   판정 규칙은 ClaimEligibility.checkApproval, 이 서비스는 사실을 모아 넘기고 결과를 저장한다.
 // 변경 (#70): 사실 수집(approvalFacts·beneficiaryMatches)을 ClaimFactsCollector로 옮김 (청구 상세 화면과 같은 코드 사용).
+// 변경 (#40): 승인 점검 실패 details 에 eventCodes 추가.
 
 import kr.tave.minicore.claim.domain.Claim;
 import kr.tave.minicore.claim.domain.ClaimAssessment;
 import kr.tave.minicore.claim.domain.ClaimCheck;
+import kr.tave.minicore.claim.domain.ClaimEventCode;
 import kr.tave.minicore.claim.domain.ClaimEligibility;
 import kr.tave.minicore.claim.domain.ClaimHistory;
 import kr.tave.minicore.claim.domain.ClaimStatus;
@@ -153,6 +155,7 @@ public class ClaimReviewService {
         String message = "자동 점검 실패: " + failed.stream().map(ClaimCheck::message).collect(Collectors.joining(" / "));
         return new ApiException(ErrorCode.CLAIM_CHECK_FAILED, message, Map.of(
                 "failedChecks", failed.stream().map(Enum::name).toList(),
-                "suggestedRejectReasons", failed.stream().map(ClaimCheck::rejectReason).distinct().toList()));
+                "suggestedRejectReasons", failed.stream().map(ClaimCheck::rejectReason).distinct().toList(),
+                "eventCodes", ClaimEventCode.forChecks(failed))); // #40: 실패 근거 약관 조항 이름표
     }
 }

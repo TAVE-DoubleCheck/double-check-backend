@@ -4,6 +4,7 @@ package kr.tave.minicore.claim.api;
 // 변경 (#70): 내 청구 목록 GET 추가 (API 2).
 // 변경 (#72): 내 청구 서류 목록 GET 추가 (API 4).
 // 변경 (#75): 서류 업로드 POST 추가 (API 3, multipart). 새로 만들면 201, 같은 종류 교체면 200.
+// 변경 (#40): 접수 응답에 eventCodes [CLAIM_SUBMITTED].
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -84,6 +85,6 @@ public class ClaimController {
     public ResponseEntity<ClaimResponse> receiveDisability(@AuthenticationPrincipal LoginUser me,
                                                            @Valid @RequestBody DisabilityClaimRequest req) {
         Claim claim = intake.receiveDisability(me, req.contractId(), req.accidentDate(), req.accidentDescription());
-        return ResponseEntity.created(URI.create("/api/claims/" + claim.getId())).body(ClaimResponse.from(claim));
+        return ResponseEntity.created(URI.create("/api/claims/" + claim.getId())).body(ClaimResponse.received(claim)); // #40: 접수 이름표 포함
     }
 }

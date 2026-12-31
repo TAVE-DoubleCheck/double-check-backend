@@ -3,6 +3,7 @@ package kr.tave.minicore.claim.api;
 // 새 파일 (#33): 청구 접수 통합 테스트 (Testcontainers PostgreSQL + 실제 보안 설정 + Flyway V1~V9).
 //   계약 이력: 3/10 청약 → 3/15 계약 성립 → 6/1 실효 (방향 수정안 5-1 예시).
 //   확인: 사고일 기준 판정(5/20 접수 / 6/2 409), 접수 이력, 본인 계약만, 중복, 직원 대리 접수, 동시 접수.
+// 추가 (#40): 접수 응답·실패 details 의 eventCodes 확인.
 
 import kr.tave.minicore.auth.domain.Role;
 import kr.tave.minicore.auth.security.JwtProvider;
@@ -96,6 +97,7 @@ class ClaimIntakeIntegrationTest {
         disability(customerId, "2026-05-20")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("RECEIVED"))
+                .andExpect(jsonPath("$.eventCodes[0]").value("CLAIM_SUBMITTED")) // #40
                 .andExpect(jsonPath("$.type").value("DISABILITY"))
                 .andExpect(jsonPath("$.intakeChannel").value("CUSTOMER"))
                 .andExpect(jsonPath("$.claimantName").value("김고객"))   // 청구인 = 본인 이름
@@ -116,7 +118,8 @@ class ClaimIntakeIntegrationTest {
         disability(customerId, "2026-06-02")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("CLAIM_NOT_ACCEPTABLE"))
-                .andExpect(jsonPath("$.details.failedChecks[0]").value("COVERED_ON_ACCIDENT_DATE"));
+                .andExpect(jsonPath("$.details.failedChecks[0]").value("COVERED_ON_ACCIDENT_DATE"))
+                .andExpect(jsonPath("$.details.eventCodes[0]").value("CONTRACT_LAPSED")); // #40: 제28조①
         assertThat(claimCount()).isZero();
     }
 
@@ -135,7 +138,8 @@ class ClaimIntakeIntegrationTest {
 
         disability(customerId, "2026-05-21")
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.details.failedChecks[0]").value("NOT_DUPLICATE"));
+                .andExpect(jsonPath("$.details.failedChecks[0]").value("NOT_DUPLICATE"))
+                .andExpect(jsonPath("$.details.eventCodes.length()").value(0)); // #40: 중복은 근거 조항 없음
         assertThat(claimCount()).isEqualTo(1);
     }
 

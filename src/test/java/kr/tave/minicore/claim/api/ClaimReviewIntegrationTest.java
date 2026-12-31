@@ -3,6 +3,7 @@ package kr.tave.minicore.claim.api;
 // 새 파일 (#35): 청구 심사·승인·거절 통합 테스트 (Testcontainers PostgreSQL + 실제 보안 설정).
 //   계약: 3/15 성립, 유지 중(ACTIVE), 수익자 이수익(배우자). 청구는 접수 서비스로 만든 뒤 직원 API로 심사한다.
 //   확인: 장해 승인 → 계약 납입면제, 사망 승인 → 지급건 PENDING, 점검 실패 409, 거절 후 재청구, 상태 오류, 동시 승인.
+// 추가 (#40): 승인·거절 응답과 점검 실패 details 의 eventCodes 확인.
 
 import kr.tave.minicore.auth.domain.Role;
 import kr.tave.minicore.auth.security.JwtProvider;
@@ -107,6 +108,7 @@ class ClaimReviewIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CLOSED"))
                 .andExpect(jsonPath("$.contractStatus").value("PREMIUM_WAIVED"))
+                .andExpect(jsonPath("$.eventCodes[0]").value("PREMIUM_WAIVED")) // #40: 제4조①
                 .andExpect(jsonPath("$.decidedOn").value(today().toString()))
                 .andExpect(jsonPath("$.payoutId").doesNotExist()); // 장해는 돈이 나가지 않음
 
@@ -127,7 +129,8 @@ class ClaimReviewIntegrationTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("CLAIM_CHECK_FAILED"))
                 .andExpect(jsonPath("$.details.failedChecks[0]").value("DISABILITY_RATE_50"))
-                .andExpect(jsonPath("$.details.suggestedRejectReasons[0]").value("DISABILITY_RATE_UNDER_50"));
+                .andExpect(jsonPath("$.details.suggestedRejectReasons[0]").value("DISABILITY_RATE_UNDER_50"))
+                .andExpect(jsonPath("$.details.eventCodes[0]").value("PREMIUM_WAIVED")); // #40
         assertThat(claimStatus(claimId)).isEqualTo("REVIEWING");
         assertThat(jdbc.queryForObject("SELECT status FROM contract WHERE id = ?", String.class, contractId))
                 .isEqualTo("ACTIVE");
@@ -184,6 +187,7 @@ class ClaimReviewIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("REJECTED"))
                 .andExpect(jsonPath("$.rejectReason").value("DISABILITY_RATE_UNDER_50"))
+                .andExpect(jsonPath("$.eventCodes[0]").value("PREMIUM_WAIVED")) // #40: 50% 기준 = 제4조①
                 .andExpect(jsonPath("$.decidedOn").value(today().toString()));
 
         Claim again = intake.receiveDisability(customer, contractId, ACCIDENT, "재청구");
