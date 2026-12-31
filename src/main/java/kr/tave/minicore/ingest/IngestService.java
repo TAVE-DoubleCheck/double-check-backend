@@ -12,6 +12,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientResponseException;
 
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -53,7 +54,13 @@ public class IngestService {
         this.writer = writer;
     }
 
-    public WriteResult run() {
+    /** 실행 기록(ingest_run)에 묶지 않고 적재한다 (테스트용) */
+    WriteResult run() {
+        return run(null);
+    }
+
+    /** @param runId 이 적재가 속한 ingest_run. 한 번에 하나만 도는지는 IngestRunService가 보장한다 */
+    WriteResult run(Long runId) {
         if (props.serviceKey() == null || props.serviceKey().isBlank()) {
             throw new IllegalStateException("인증키 없음: .env의 DATA_GO_KR_SERVICE_KEY에 Decoding 키를 넣으세요");
         }
@@ -66,7 +73,7 @@ public class IngestService {
         Map<String, Long> logIds = new LinkedHashMap<>();
         Map<String, Integer> calls = new LinkedHashMap<>();
         for (String api : List.of(TERMS, PREMIUM, COVERAGE)) {
-            logIds.put(api, repo.startLog(api));
+            logIds.put(api, repo.startLog(api, runId));
             calls.put(api, 0);
         }
 
@@ -91,11 +98,20 @@ public class IngestService {
             repo.finishLog(logIds.get(COVERAGE), true, calls.get(COVERAGE), result.coverages(), report);
             return result;
         } catch (RuntimeException e) {
-            String msg = e.getClass().getSimpleName() + ": " + e.getMessage();
+            String msg = maskKey(e.getClass().getSimpleName() + ": " + e.getMessage());
             log.error("적재 실패 (DB 데이터 변경 없음, 원문은 raw_api_response에 보관): {}", msg);
             logIds.forEach((api, id) -> repo.finishLog(id, false, calls.get(api), 0, msg));
             throw e;
         }
+    }
+
+    /** 오류 메시지는 이력 API로 직원 화면까지 나가므로 인증키를 지운다 (URL 인코딩된 형태 포함) */
+    String maskKey(String text) {
+        String key = props.serviceKey();
+        if (text == null || key == null || key.isBlank()) {
+            return text;
+        }
+        return text.replace(key, "***").replace(URLEncoder.encode(key, StandardCharsets.UTF_8), "***");
     }
 
     private List<TermsItem> fetchTerms(long logId, Map<String, Integer> calls) {

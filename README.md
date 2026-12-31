@@ -44,6 +44,8 @@ docker compose exec -T postgres psql -U insurance -d insurance -v ON_ERROR_STOP=
 
 마지막에 `[적재 리포트]`가 출력되고 같은 내용이 `ingest_log.message`에 남는다.
 
+서버가 떠 있으면 직원이 `POST /api/admin/ingest`로 다시 적재하고 `GET /api/admin/ingest/logs`로 결과를 볼 수 있다 → `docs/ingest-admin.md`
+
 적재가 `HTTP connect timed out`으로 멈추면 네트워크의 IPv4/IPv6 경로 문제일 수 있다. Java는 IPv4를 먼저 쓰고 curl은 자동으로 다른 쪽을 시도해서, curl은 되는데 앱만 실패하는 경우가 있다 (2026-11-28, 특정 와이파이에서 IPv4만 막힘).
 ```bash
 curl -4 -s -o /dev/null -m 15 -w "IPv4 %{http_code}\n" https://apis.data.go.kr/1721301/KrpostInsuranceTermsView/InsuranceTerms   # 000이면 IPv4 막힘
@@ -133,6 +135,8 @@ docker compose exec -T postgres psql -U insurance -d insurance -f - < checks/01_
 | GET | `/api/products/{code}/quote` | 보험료 계산. 파라미터: `birthDate`(YYYY-MM-DD), `sex`(M\|W), `insureTermCode`, `amount`(원), 그리고 **`payTermYears` 또는 `payTermPlan` 중 정확히 하나** (`FIXED_YEARS_<년수>` \| `TO_AGE_<나이>`, 예: `TO_AGE_80`) |
 | GET | `/api/products/{code}/surrender-examples` | 상품요약서의 해약환급금 예시표 (공시값 그대로). 없으면 404 `SURRENDER_EXAMPLE_NOT_FOUND` → `docs/surrender-examples.md` |
 | GET | `/api/products/{code}/summary` | 약관 요약. **검수 완료본만** 내려주고 없으면 404 `SUMMARY_NOT_FOUND` (지금은 전부 초안이라 404) → `docs/product-summary.md` |
+| POST | `/api/admin/ingest` | 직원 전용. 상품 데이터 적재 시작 (바로 202, 실행 중이면 409 `INGEST_ALREADY_RUNNING`) → `docs/ingest-admin.md` |
+| GET | `/api/admin/ingest/logs` | 직원 전용. 적재 이력 (최신순, 페이지) |
 | GET | `/api/products/compare` | 상품 2~3개를 같은 조건으로 비교. 조건에 안 맞는 상품은 그 열만 `available: false` → `docs/product-compare.md` |
 
 ### 납입 플랜 (payTermPlans)
