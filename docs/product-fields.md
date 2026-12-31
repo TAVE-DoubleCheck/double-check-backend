@@ -37,7 +37,7 @@ GET /api/products?category=DISEASE      질병보험만
 | `surrenderExampleAvailable` | 상품요약서의 해약환급금 예시표 데이터가 있는가 | 종신 4종·당뇨안심 true, 만기형 4종 false |
 | `summaryAvailable` | 검수를 마친 약관 요약이 있는가 | 지금은 전부 false (요약이 초안 상태) → `docs/product-summary.md` |
 
-`surrenderExampleAvailable`은 데이터가 있는지만 알려준다. 예시표를 그대로 내려주는 조회 API는 아직 없다.
+`surrenderExampleAvailable`이 true면 `GET /api/products/{code}/surrender-examples`로 예시표를 받는다 → `docs/surrender-examples.md`
 
 ## 3. 시뮬레이션 `GET /api/simulator/estimate`
 
