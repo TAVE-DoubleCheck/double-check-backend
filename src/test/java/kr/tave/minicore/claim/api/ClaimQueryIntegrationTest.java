@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.is;
@@ -172,7 +173,7 @@ class ClaimQueryIntegrationTest {
                 .andExpect(jsonPath("$.checks[?(@.check == 'COVERED_ON_ACCIDENT_DATE')].passed").value(true))
                 .andExpect(jsonPath("$.checks[?(@.check == 'BENEFICIARY_MATCH')]").isEmpty())
                 .andExpect(jsonPath("$.assessments[0].disabilityRate").value(40))
-                .andExpect(jsonPath("$.history[*].toStatus").value(List.of("RECEIVED", "REVIEWING")))
+                .andExpect(jsonPath("$.history[*].toStatus", contains("RECEIVED", "REVIEWING"))) // value(List.of)는 6.2에서 타입 변환 실패
                 .andExpect(jsonPath("$.documents[0].docType").value("DIAGNOSIS"))
                 .andExpect(jsonPath("$.documents[0].verified").value(false))
                 .andExpect(jsonPath("$.payout").doesNotExist());
