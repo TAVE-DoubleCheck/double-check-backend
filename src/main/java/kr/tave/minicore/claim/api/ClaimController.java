@@ -1,18 +1,26 @@
 package kr.tave.minicore.claim.api;
 
 // 새 파일 (#33): 고객 청구 API. 지금은 장해 청구 접수 1개 (내 청구 목록·서류는 다음 이슈).
+// 변경 (#70): 내 청구 목록 GET 추가 (API 2).
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import kr.tave.minicore.auth.security.LoginUser;
 import kr.tave.minicore.claim.domain.Claim;
+import kr.tave.minicore.claim.query.ClaimQueryService;
+import kr.tave.minicore.claim.query.ClaimViews;
 import kr.tave.minicore.claim.service.ClaimIntakeService;
+import kr.tave.minicore.common.web.PageResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
@@ -23,9 +31,20 @@ import java.net.URI;
 public class ClaimController {
 
     private final ClaimIntakeService intake;
+    private final ClaimQueryService query;
 
-    public ClaimController(ClaimIntakeService intake) {
+    public ClaimController(ClaimIntakeService intake, ClaimQueryService query) {
         this.intake = intake;
+        this.query = query;
+    }
+
+    @Operation(summary = "내 청구 목록",
+            description = "내 계약에 걸린 청구만, 최신 접수 순. 거절이면 rejectReason(사유 코드)을 함께 줍니다")
+    @GetMapping
+    public PageResponse<ClaimViews.MyClaimItem> myClaims(@AuthenticationPrincipal LoginUser me,
+                                                         @RequestParam(defaultValue = "0") @Min(0) int page,
+                                                         @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+        return query.myClaims(me.id(), page, size);
     }
 
     @Operation(summary = "장해 청구 접수 (고객)",

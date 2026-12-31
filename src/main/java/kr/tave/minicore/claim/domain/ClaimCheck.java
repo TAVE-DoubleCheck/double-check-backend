@@ -2,6 +2,7 @@ package kr.tave.minicore.claim.domain;
 
 // 새 파일 (#33): 청구 자동 점검 6가지의 이름표 (노션 API 명세 「자동 점검 6가지」의 check 이름 그대로).
 //   실패하면 거절 사유 코드(V5 ck_claim_reject_reason)와 1:1로 이어진다 → 심사 이슈에서 거절 사유 자동 채움에 쓴다.
+// 변경 (#70): appliesTo 추가 — 청구 상세 화면에서 종류별 대상 점검만 보여 주기 위함 (노션 명세 「대상」 칸).
 
 /** 자동 점검 항목 */
 public enum ClaimCheck {
@@ -28,5 +29,14 @@ public enum ClaimCheck {
     /** 실패 안내 문장 */
     public String message() {
         return message;
+    }
+
+    /** #70: 이 점검이 해당 청구 종류의 대상인가. 3·4 = 장해만, 5 = 사망만, 나머지는 둘 다 (checkIntake·checkApproval과 같은 조건) */
+    public boolean appliesTo(ClaimType type) {
+        return switch (this) {
+            case WITHIN_PAY_TERM, DISABILITY_RATE_50 -> type == ClaimType.DISABILITY;
+            case BENEFICIARY_MATCH -> type == ClaimType.DEATH;
+            default -> true;
+        };
     }
 }
