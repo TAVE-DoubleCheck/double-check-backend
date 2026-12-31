@@ -3,10 +3,13 @@ package kr.tave.minicore.claim.api;
 // 새 파일 (#72): 청구 서류 API 통합 테스트 (Testcontainers PostgreSQL + 실제 보안 설정).
 //   API 4 내 청구 서류 목록, 13 서류 PDF 열람, 14 서류 확인 체크.
 //   업로드 API(3·12)는 다음 이슈라 서류는 SQL로 직접 넣는다.
+// 추가 (#75): 업로드 API 3 고객, 12 직원 대리 — 교체·확인함 해제, PDF 검사, 권한·상태, 파일 이름 정리.
 
+import com.jayway.jsonpath.JsonPath;
 import kr.tave.minicore.auth.domain.Role;
 import kr.tave.minicore.auth.security.JwtProvider;
 import kr.tave.minicore.auth.security.LoginUser;
+import kr.tave.minicore.claim.domain.ClaimantRelation;
 import kr.tave.minicore.claim.domain.RejectReason;
 import kr.tave.minicore.claim.service.ClaimIntakeService;
 import kr.tave.minicore.claim.service.ClaimReviewService;
@@ -19,6 +22,7 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -71,6 +75,7 @@ class ClaimDocumentIntegrationTest {
     private LoginUser customer;
     private LoginUser staff;
     private long claimId;
+    private long contractId;
 
     /** 테스트마다 고객·직원, 유지 중 계약 1건, 장해 청구 1건 */
     @BeforeEach
@@ -78,7 +83,7 @@ class ClaimDocumentIntegrationTest {
         jdbc.update("UPDATE system_clock SET business_date = DATE '2026-07-01' WHERE business_date < DATE '2026-07-01'");
         customer = new LoginUser(insertUser("CUSTOMER", "서류고객"), "c@test.local", Role.CUSTOMER);
         staff = new LoginUser(insertUser("ADMIN", "서류직원"), "s@test.local", Role.ADMIN);
-        long contractId = insertContract(customer.id());
+        contractId = insertContract(customer.id());
         claimId = intake.receiveDisability(customer, contractId, ACCIDENT, "작업 중 손목 절단").getId();
     }
 
@@ -176,7 +181,103 @@ class ClaimDocumentIntegrationTest {
         assertThat(verified).isFalse(); // DB도 그대로
     }
 
+    // ── API 3·12 업로드 ──
+
+    /** 새로 올리면 201, 같은 종류를 다시 올리면 200 + 같은 행 교체 + 확인함 해제 */
+    @Test
+    void 업로드_201_같은_종류_재업로드는_교체_200_확인함_해제() throws Exception {
+        String url = "/api/claims/" + claimId + "/documents";
+        String body = upload(url, "DIAGNOSIS", "진단서.pdf", PDF, customer)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.docType").value("DIAGNOSIS"))
+                .andExpect(jsonPath("$.fileName").value("진단서.pdf"))
+                .andExpect(jsonPath("$.sizeBytes").value(PDF.length))
+                .andExpect(jsonPath("$.verified").value(false))
+                .andReturn().getResponse().getContentAsString();
+        long docId = ((Number) JsonPath.read(body, "$.documentId")).longValue();
+
+        patch("/api/admin/claims/" + claimId + "/documents/" + docId, "{\"verified\":true}", staff)
+                .andExpect(status().isOk());
+
+        byte[] newer = "%PDF-1.7 newer".getBytes(StandardCharsets.US_ASCII);
+        upload(url, "DIAGNOSIS", "진단서_재발급.pdf", newer, customer)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.documentId").value(docId)) // 같은 행
+                .andExpect(jsonPath("$.fileName").value("진단서_재발급.pdf"))
+                .andExpect(jsonPath("$.verified").value(false)); // 새 파일은 다시 확인 필요
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM claim_document WHERE claim_id = ?", Long.class, claimId))
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT verified_by FROM claim_document WHERE id = ?", Long.class, docId)).isNull();
+        get("/api/admin/claims/" + claimId + "/documents/" + docId, staff)
+                .andExpect(content().bytes(newer));
+    }
+
+    /** 내용이 PDF가 아님(이름만 .pdf)·빈 파일·청구 종류에 맞지 않는 서류·docType 누락 → 400 */
+    @Test
+    void PDF_아님_빈_파일_맞지_않는_종류는_400() throws Exception {
+        String url = "/api/claims/" + claimId + "/documents";
+        upload(url, "DIAGNOSIS", "가짜.pdf", "<html>".getBytes(StandardCharsets.UTF_8), customer)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("DOCUMENT_INVALID"));
+        upload(url, "DIAGNOSIS", "빈.pdf", new byte[0], customer)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("DOCUMENT_INVALID"));
+        upload(url, "DEATH_CERTIFICATE", "사망진단서.pdf", PDF, customer) // 장해 청구에 사망진단서
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("DOCUMENT_INVALID"));
+        upload(url, "NOPE", "a.pdf", PDF, customer).andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM claim_document WHERE claim_id = ?", Long.class, claimId))
+                .isZero();
+    }
+
+    /** 남의 청구 → 404, 거절된 청구 → 409 */
+    @Test
+    void 남의_청구는_404_결정된_청구는_409() throws Exception {
+        String url = "/api/claims/" + claimId + "/documents";
+        LoginUser other = new LoginUser(insertUser("CUSTOMER", "남고객"), "o@test.local", Role.CUSTOMER);
+        upload(url, "CLAIM_FORM", "a.pdf", PDF, other)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("CLAIM_NOT_FOUND"));
+
+        review.startReview(claimId, staff.id());
+        review.reject(claimId, staff.id(), RejectReason.DISABILITY_RATE_UNDER_50, "테스트");
+        upload(url, "CLAIM_FORM", "a.pdf", PDF, customer)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("INVALID_CLAIM_STATUS"));
+    }
+
+    /** 직원 대리 업로드: 사망 청구에 사망진단서, 업로드한 사람 = 직원. 고객 토큰은 403 */
+    @Test
+    void 직원_대리_업로드_사망진단서() throws Exception {
+        long deathClaim = intake.receiveDeath(staff, contractId, ACCIDENT, "이수익", ClaimantRelation.SPOUSE).getId();
+        String url = "/api/admin/claims/" + deathClaim + "/documents";
+
+        upload(url, "DEATH_CERTIFICATE", "사망진단서.pdf", PDF, staff)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.claimId").value(deathClaim))
+                .andExpect(jsonPath("$.uploadedBy").value(staff.id()));
+        upload(url, "DIAGNOSIS", "진단서.pdf", PDF, staff).andExpect(status().isBadRequest()); // 사망 청구에 장해진단서
+        upload(url, "ID_CARD", "신분증.pdf", PDF, customer).andExpect(status().isForbidden());
+    }
+
+    /** 파일 이름의 경로 부분은 떼고 저장 (../../ 로 화면·헤더를 깨지 않게) */
+    @Test
+    void 파일_이름_경로_제거() throws Exception {
+        upload("/api/claims/" + claimId + "/documents", "ID_CARD", "../../etc/신분증.pdf", PDF, customer)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.fileName").value("신분증.pdf"));
+    }
+
     // ── 도우미 ──
+
+    private ResultActions upload(String url, String docType, String fileName, byte[] bytes, LoginUser who)
+            throws Exception {
+        return mvc.perform(MockMvcRequestBuilders.multipart(url)
+                .file(new MockMultipartFile("file", fileName, MediaType.APPLICATION_PDF_VALUE, bytes))
+                .param("docType", docType)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwt.issue(who)));
+    }
 
     private ResultActions get(String url, LoginUser who) throws Exception {
         return mvc.perform(MockMvcRequestBuilders.get(url)
@@ -190,7 +291,7 @@ class ClaimDocumentIntegrationTest {
                 .content(body));
     }
 
-    /** 서류 정보 + PDF 내용 (업로드 API는 다음 이슈라 직접 넣음) */
+    /** 서류 정보 + PDF 내용 직접 넣기 (조회·열람·확인 테스트를 업로드와 따로 확인) */
     private long insertDocument(long claimId, String docType, String fileName) {
         long id = jdbc.queryForObject("""
                 INSERT INTO claim_document (claim_id, doc_type, file_name, content_type, size_bytes, uploaded_by)

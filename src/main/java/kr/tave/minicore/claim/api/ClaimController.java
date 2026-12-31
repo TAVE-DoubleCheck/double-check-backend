@@ -3,6 +3,7 @@ package kr.tave.minicore.claim.api;
 // 새 파일 (#33): 고객 청구 API. 지금은 장해 청구 접수 1개 (내 청구 목록·서류는 다음 이슈).
 // 변경 (#70): 내 청구 목록 GET 추가 (API 2).
 // 변경 (#72): 내 청구 서류 목록 GET 추가 (API 4).
+// 변경 (#75): 서류 업로드 POST 추가 (API 3, multipart). 새로 만들면 201, 같은 종류 교체면 200.
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -11,11 +12,14 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import kr.tave.minicore.auth.security.LoginUser;
 import kr.tave.minicore.claim.domain.Claim;
+import kr.tave.minicore.claim.domain.DocumentType;
 import kr.tave.minicore.claim.query.ClaimQueryService;
 import kr.tave.minicore.claim.query.ClaimViews;
 import kr.tave.minicore.claim.service.ClaimDocumentService;
 import kr.tave.minicore.claim.service.ClaimIntakeService;
 import kr.tave.minicore.common.web.PageResponse;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.net.URI;
 import java.util.List;
@@ -42,6 +47,19 @@ public class ClaimController {
         this.intake = intake;
         this.query = query;
         this.documents = documents;
+    }
+
+    @Operation(summary = "청구 서류 업로드",
+            description = "multipart: file(PDF, 10MB 이하) + docType. 내 청구이고 접수·심사 중일 때만. "
+                    + "같은 종류를 다시 올리면 교체되고 확인함이 해제됩니다 (201 새로 / 200 교체). "
+                    + "PDF 아님·빈 파일·청구 종류에 맞지 않는 서류는 400 DOCUMENT_INVALID, 10MB 초과는 413 DOCUMENT_INVALID")
+    @PostMapping(path = "/{claimId}/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<DocumentResponse.Mine> upload(@AuthenticationPrincipal LoginUser me, @PathVariable long claimId,
+                                                        @RequestParam DocumentType docType,
+                                                        @RequestParam MultipartFile file) {
+        ClaimDocumentService.UploadResult r = documents.uploadMine(me.id(), claimId, docType, file);
+        return ResponseEntity.status(r.replaced() ? HttpStatus.OK : HttpStatus.CREATED)
+                .body(DocumentResponse.Mine.from(r.document()));
     }
 
     @Operation(summary = "내 청구 서류 목록", description = "내 계약의 청구만. 남의 청구·없는 청구는 404 CLAIM_NOT_FOUND")
