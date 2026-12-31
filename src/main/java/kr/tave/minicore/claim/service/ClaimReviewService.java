@@ -3,6 +3,7 @@ package kr.tave.minicore.claim.service;
 // 새 파일 (#35): 청구 심사 (직원). 심사 시작 → 장해지급률 판정 기록 → 승인 또는 거절.
 //   승인 결과: 사망 = 지급건(PENDING) 생성 / 장해 = 청구 CLOSED + 계약 납입면제 (건아 ContractStatusService)
 //   판정 규칙은 ClaimEligibility.checkApproval, 이 서비스는 사실을 모아 넘기고 결과를 저장한다.
+// 변경 (#70): 사실 수집(approvalFacts·beneficiaryMatches)을 ClaimFactsCollector로 옮김 (청구 상세 화면과 같은 코드 사용).
 
 import kr.tave.minicore.claim.domain.Claim;
 import kr.tave.minicore.claim.domain.ClaimAssessment;
@@ -42,17 +43,20 @@ public class ClaimReviewService {
     private final PayoutRepository payouts;
     private final ContractRepository contracts;
     private final ContractStatusService contractStatus;
+    private final ClaimFactsCollector facts; // #70: 승인 점검 사실 수집
     private final ClockService clock;
 
     public ClaimReviewService(ClaimRepository claims, ClaimHistoryRepository histories,
                               ClaimAssessmentRepository assessments, PayoutRepository payouts,
-                              ContractRepository contracts, ContractStatusService contractStatus, ClockService clock) {
+                              ContractRepository contracts, ContractStatusService contractStatus,
+                              ClaimFactsCollector facts, ClockService clock) {
         this.claims = claims;
         this.histories = histories;
         this.assessments = assessments;
         this.payouts = payouts;
         this.contracts = contracts;
         this.contractStatus = contractStatus;
+        this.facts = facts;
         this.clock = clock;
     }
 
@@ -93,7 +97,7 @@ public class ClaimReviewService {
         Contract contract = contracts.findById(claim.getContractId()).orElseThrow();
         LocalDate today = clock.today();
 
-        List<ClaimCheck> failed = ClaimEligibility.checkApproval(approvalFacts(claim, contract));
+        List<ClaimCheck> failed = ClaimEligibility.checkApproval(facts.approvalFacts(claim, contract));
         if (!failed.isEmpty()) {
             throw checkFailed(failed);
         }
@@ -125,27 +129,6 @@ public class ClaimReviewService {
         claims.flush(); // 동시 승인·거절 충돌은 여기서 409
         record(claim, ClaimStatus.REVIEWING, staffId, "거절: " + reason + (memo == null ? "" : " / " + memo));
         return claim;
-    }
-
-    /** 승인 시점에 사실을 다시 모은다 (접수 때 값을 믿지 않음) */
-    private ClaimEligibility.ApprovalFacts approvalFacts(Claim claim, Contract contract) {
-        ClaimEligibility.IntakeFacts intake = new ClaimEligibility.IntakeFacts(
-                claim.getType(),
-                claim.getAccidentDate(),
-                contractStatus.statusOn(contract.getId(), claim.getAccidentDate()).orElse(null), // 사고일 당시 상태
-                contract.getContractDate(),
-                contract.getPayTermYears(),
-                claims.existsByContractIdAndTypeAndStatusNotAndIdNot( // 자기 자신은 빼고 중복 확인
-                        contract.getId(), claim.getType(), ClaimStatus.REJECTED, claim.getId()));
-        Integer latestRate = assessments.findFirstByClaimIdOrderByIdDesc(claim.getId())
-                .map(ClaimAssessment::getDisabilityRate).orElse(null); // 최신 판정 (없으면 null → 점검 4 실패)
-        return new ClaimEligibility.ApprovalFacts(intake, latestRate, beneficiaryMatches(claim, contract));
-    }
-
-    /** 점검 5: 청구인 이름·관계가 가입 때 정한 수익자와 같은가 (앞뒤 공백 무시) */
-    private static boolean beneficiaryMatches(Claim claim, Contract contract) {
-        return claim.getClaimantName().strip().equals(contract.getBeneficiaryName().strip())
-                && claim.getClaimantRelation().name().equals(contract.getBeneficiaryRelation());
     }
 
     /** 승인 전에 상태부터 확인 → 이미 처리된 청구는 점검 실패가 아니라 상태 오류로 안내 */
