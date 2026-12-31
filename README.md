@@ -26,12 +26,14 @@ docker compose logs flyway    # "Successfully applied ..." 확인
 ```bash
 docker compose exec -T postgres psql -U insurance -d insurance -v ON_ERROR_STOP=1 -f - < seed/product_seed.sql
 docker compose exec -T postgres psql -U insurance -d insurance -v ON_ERROR_STOP=1 -f - < seed/reference_seed.sql  # product_seed 다음에 (product FK)
+docker compose exec -T postgres psql -U insurance -d insurance -v ON_ERROR_STOP=1 -f - < seed/summary_seed.sql    # reference_seed 다음에 (policy_clause FK). 다시 실행해도 됨
 ```
 
 - 빈 테이블에만 복원할 것 (중복 복원 시 PK 충돌로 멈추는 것이 정상)
 - 완전 초기화 후 재시도: `docker compose down -v && docker compose up -d` (**로컬 데이터 전부 삭제** 주의)
 - 복원 결과: product 9 / product_version 9 / premium_rate 6,456 / coverage 28 (하나로OK 8종 + 당뇨안심, 2026-11-28 적재본)
 - reference_seed 복원 결과: disclosed_rate 90 / loan_rate_spread 1 / surrender_example_set 5 / surrender_example 44 / policy_clause 16 / sum_insured_limit 2
+- summary_seed 복원 결과: product_summary 4 (전부 DRAFT) / product_summary_section 20 / product_summary_section_clause 28
 
 ### B. 직접 적재 (선택 — API 키 필요, 일일 호출 한도 주의)
 
@@ -129,6 +131,7 @@ docker compose exec -T postgres psql -U insurance -d insurance -f - < checks/01_
 | GET | `/api/products` | 오늘(업무 날짜) 유효 버전이 있는 상품 목록. `subscribable`로 1단계 가입 가능 구분. `?category=WHOLE_LIFE\|DISEASE`로 상품군만 조회, 항목에 상품군·가입 종류·환급금 유형 → `docs/product-fields.md` |
 | GET | `/api/products/{code}` | 상세: 버전, 기준단위금액, 가입금액 범위, 성별 가입나이 범위, 납입 플랜(`payTermPlans`), 보장 문단, 버튼 노출 여부(`simulationSupported` 등) |
 | GET | `/api/products/{code}/quote` | 보험료 계산. 파라미터: `birthDate`(YYYY-MM-DD), `sex`(M\|W), `insureTermCode`, `amount`(원), 그리고 **`payTermYears` 또는 `payTermPlan` 중 정확히 하나** (`FIXED_YEARS_<년수>` \| `TO_AGE_<나이>`, 예: `TO_AGE_80`) |
+| GET | `/api/products/{code}/summary` | 약관 요약. **검수 완료본만** 내려주고 없으면 404 `SUMMARY_NOT_FOUND` (지금은 전부 초안이라 404) → `docs/product-summary.md` |
 | GET | `/api/products/compare` | 상품 2~3개를 같은 조건으로 비교. 조건에 안 맞는 상품은 그 열만 `available: false` → `docs/product-compare.md` |
 
 ### 납입 플랜 (payTermPlans)
