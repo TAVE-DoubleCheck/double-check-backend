@@ -245,8 +245,8 @@ class SimulatorApiIntegrationTest {
     }
 
     @Test
-    void 가입금액_900만_1200만_4500만은_400_INVALID_AMOUNT() throws Exception {
-        for (String amount : new String[] {"9000000", "12000000", "45000000"}) {
+    void 가입금액이_범위_밖이거나_1000만원_단위가_아니면_400_INVALID_AMOUNT() throws Exception {
+        for (String amount : new String[] {"0", "-10000000", "9000000", "15000000", "110000000"}) {
             estimate("GENERAL", "1986-10-01", "30", amount)
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("INVALID_AMOUNT"));
@@ -254,13 +254,23 @@ class SimulatorApiIntegrationTest {
     }
 
     @Test
-    void 이종_66세_이상은_2000만_초과_400_같거나_작으면_200() throws Exception {
-        // 1960-11-01생 → 2026-11-27 기준 만 66년 0월 26일 → 보험나이 66세
-        estimate("SIMPLIFIED", "1960-11-01", "10", "30000000")
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("INVALID_AMOUNT"));
-        estimate("SIMPLIFIED", "1960-11-01", "10", "20000000")
-                .andExpect(status().isOk());
+    void 가입할_수_있는_금액은_1억까지_모두_시뮬레이션된다() throws Exception {
+        for (int units = 1; units <= 10; units++) {
+            long amount = units * 10_000_000L;
+            estimate("GENERAL", "1986-10-01", "30", String.valueOf(amount))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.plans.standard.monthlyPremium").value(18_190 * units))
+                    .andExpect(jsonPath("$.points[0].standard.deathBenefit").value(amount))
+                    // 예시표는 1,000만 원뿐 → 나머지 금액은 환급률만 참고로 준다
+                    .andExpect(jsonPath("$.points[0].standard.surrender.basis")
+                            .value(units == 1 ? "EXAMPLE_EXACT" : "REFERENCE_RATE"));
+        }
+    }
+
+    @Test
+    void 이종_66세도_가입과_같은_한도를_쓴다() throws Exception {
+        // 1960-11-01생 → 보험나이 66세. 사업방법서는 2,000만 원까지지만 가입 규칙과 맞춰 막지 않는다 (단순화)
+        estimate("SIMPLIFIED", "1960-11-01", "10", "30000000").andExpect(status().isOk());
     }
 
     @Test

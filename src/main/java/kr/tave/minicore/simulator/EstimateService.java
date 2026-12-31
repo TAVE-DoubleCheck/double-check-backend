@@ -35,13 +35,6 @@ public class EstimateService {
     /** v0 지원 납입기간. 80세납은 완납 시점 계산 규칙 확인 전이라 제외 (명세 3장) */
     private static final Set<Integer> SUPPORTED_PAY_TERMS = Set.of(10, 15, 20, 30);
 
-    /** 사업방법서 3.가: 가입금액 1,000만~4,000만 원, 500만 원 단위. 2종 66세 이상은 2,000만 원까지 */
-    private static final long AMOUNT_MIN = 10_000_000L;
-    private static final long AMOUNT_MAX = 40_000_000L;
-    private static final long AMOUNT_UNIT = 5_000_000L;
-    private static final int SIMPLIFIED_REDUCED_AGE = 66;
-    private static final long SIMPLIFIED_REDUCED_MAX = 20_000_000L;
-
     /** 보험기간은 종신 고정 (premium_rate.insure_term_code '99') */
     private static final String WHOLE_LIFE = "99";
 
@@ -64,7 +57,7 @@ public class EstimateService {
                                      int payTermYears, long amount) {
         LocalDate basisDate = clock.today();
         int insuranceAge = InsuranceAge.of(birthDate, basisDate);
-        validate(joinType, sex, insuranceAge, payTermYears, amount, basisDate);
+        validate(joinType, sex, insuranceAge, payTermYears, basisDate);
 
         QuoteResult standard = quoteOrNotFound(joinType.standardCode(), birthDate, sex, payTermYears, amount);
         QuoteResult half = quoteOrNotFound(joinType.halfSurrenderCode(), birthDate, sex, payTermYears, amount);
@@ -99,19 +92,10 @@ public class EstimateService {
     }
 
     private void validate(JoinType joinType, Sex sex, int insuranceAge, int payTermYears,
-                          long amount, LocalDate basisDate) {
+                          LocalDate basisDate) {
         if (!SUPPORTED_PAY_TERMS.contains(payTermYears)) {
             throw new ApiException(ErrorCode.PAY_TERM_NOT_SUPPORTED,
                     "v0는 10·15·20·30년납만 지원합니다: " + payTermYears + "년납");
-        }
-        if (amount < AMOUNT_MIN || amount > AMOUNT_MAX || amount % AMOUNT_UNIT != 0) {
-            throw new ApiException(ErrorCode.INVALID_AMOUNT,
-                    "가입금액은 1,000만~4,000만 원, 500만 원 단위여야 합니다: " + amount);
-        }
-        if (joinType == JoinType.SIMPLIFIED && insuranceAge >= SIMPLIFIED_REDUCED_AGE
-                && amount > SIMPLIFIED_REDUCED_MAX) {
-            throw new ApiException(ErrorCode.INVALID_AMOUNT,
-                    "2종(간편가입) " + SIMPLIFIED_REDUCED_AGE + "세 이상은 2,000만 원까지 가입할 수 있습니다: " + amount);
         }
         // 납입기간별 가입나이 (사업방법서 2.가·나). 약관에 명시가 없어 요율표 존재 범위로 판단한다 (quote와 같은 기준)
         versions.findEffective(joinType.standardCode(), basisDate).ifPresent(version -> {
@@ -125,7 +109,11 @@ public class EstimateService {
         });
     }
 
-    /** 사전 검증을 지나고도 요율 행이 없으면 404 (명세 3장: PREMIUM_RATE_NOT_FOUND) */
+    /**
+     * 가입금액 규칙은 여기서 따로 두지 않고 quote의 판단을 그대로 쓴다 → 시뮬레이션한 금액은 가입도 되고, 그 반대도 같다.
+     * 단순화: 사업방법서의 실제 한도(1,000만~4,000만, 500만 단위, 2종 66세 이상 2,000만까지)와 다르다 (2026-12-31 PM 결정).
+     * 사전 검증을 지나고도 요율 행이 없으면 404 (명세 3장: PREMIUM_RATE_NOT_FOUND)
+     */
     private QuoteResult quoteOrNotFound(String productCode, LocalDate birthDate, Sex sex,
                                         int payTermYears, long amount) {
         try {
@@ -134,6 +122,9 @@ public class EstimateService {
             if (e.code() == ErrorCode.RATE_NOT_FOUND) {
                 throw new ApiException(ErrorCode.PREMIUM_RATE_NOT_FOUND,
                         "해당 조건의 보험료표 행이 없습니다 (상품 " + productCode + "): " + e.getMessage());
+            }
+            if (e.code() == ErrorCode.AMOUNT_OUT_OF_RANGE || e.code() == ErrorCode.AMOUNT_NOT_UNIT_MULTIPLE) {
+                throw new ApiException(ErrorCode.INVALID_AMOUNT, e.getMessage()); // FE가 쓰던 코드 유지
             }
             throw e;
         }
