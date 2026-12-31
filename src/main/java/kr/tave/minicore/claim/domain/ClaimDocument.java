@@ -2,7 +2,8 @@ package kr.tave.minicore.claim.domain;
 
 // 새 파일 (#72): 청구 서류 정보 1건 (V5 claim_document). PDF 내용은 ClaimDocumentContent(다른 테이블)에 따로 둔다
 //   → 서류 목록·상세를 읽을 때 최대 10MB짜리 내용을 함께 읽지 않는다.
-//   종류별 1개(uq_claim_document). 같은 종류 재업로드(교체) 규칙은 업로드 이슈에서 추가.
+//   종류별 1개(uq_claim_document).
+// 변경 (#75): 같은 종류 재업로드 = 이 행을 교체하고 확인함 해제 (replaceFile).
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -74,6 +75,15 @@ public class ClaimDocument {
         d.uploadedBy = uploadedBy;
         d.uploadedAt = now;
         return d;
+    }
+
+    /** 같은 종류 재업로드: 파일 정보를 바꾸고 확인함은 해제 (새 파일은 아직 아무도 확인하지 않음) */
+    public void replaceFile(String fileName, long sizeBytes, long uploadedBy, Instant now) {
+        this.fileName = fileName;
+        this.sizeBytes = sizeBytes;
+        this.uploadedBy = uploadedBy;
+        this.uploadedAt = now;
+        changeVerification(false, uploadedBy, now); // 확인한 직원·시각도 함께 지움
     }
 
     /** 심사자 확인 체크·해제. 누가·언제는 로그인 계정과 서버 시각으로만 기록 (요청 본문으로 받지 않음) */
