@@ -1,5 +1,6 @@
 package kr.tave.minicore.product.summary;
 
+import kr.tave.minicore.product.clause.PolicyClauseRepository;
 import kr.tave.minicore.product.summary.ProductSummaryResponse.Clause;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -73,19 +74,11 @@ public class ProductSummaryRepository {
                     Integer paragraph = (Integer) rs.getObject("paragraph_no");
                     String title = rs.getString("title");
                     bySection.computeIfAbsent(rs.getLong("section_id"), k -> new ArrayList<>())
-                            .add(new Clause(rs.getString("clause_key"), reference(article, paragraph, title),
+                            .add(new Clause(rs.getString("clause_key"), PolicyClauseRepository.reference(article, paragraph, title),
                                     title, rs.getString("plain_summary"), rs.getInt("source_page")));
                 },
                 summaryId);
         return bySection;
-    }
-
-    /** 조·항 번호를 읽는 말로. 별표처럼 조 번호가 없으면 제목을 쓴다 */
-    static String reference(Integer articleNo, Integer paragraphNo, String title) {
-        if (articleNo == null) {
-            return title;
-        }
-        return paragraphNo == null ? "제" + articleNo + "조" : "제" + articleNo + "조 제" + paragraphNo + "항";
     }
 
     private static List<String> toList(Array array) throws SQLException {

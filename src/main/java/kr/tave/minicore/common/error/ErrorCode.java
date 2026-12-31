@@ -62,7 +62,7 @@ public enum ErrorCode {
 
     // 시뮬레이터 예상 계산 v0 (명세 3장). 400 셋은 입력 자체가 규칙 밖, 404는 조합은 맞지만 요율표 행이 없음
     PAY_TERM_NOT_SUPPORTED(HttpStatus.BAD_REQUEST),  // v0는 10·15·20·30년납만 (80세납 제외)
-    INVALID_AMOUNT(HttpStatus.BAD_REQUEST),          // 사업방법서 3.가: 1,000만~4,000만·500만 단위, 2종 66세 이상 2,000만까지
+    INVALID_AMOUNT(HttpStatus.BAD_REQUEST),          // 가입금액 규칙은 보험료 계산(quote)과 같음: 1,000만~1억, 1,000만 단위 (단순화)
     AGE_NOT_ALLOWED(HttpStatus.BAD_REQUEST),         // 납입기간별 가입나이 밖 (요율표 존재 범위 기준)
     PREMIUM_RATE_NOT_FOUND(HttpStatus.NOT_FOUND),
 
@@ -70,6 +70,8 @@ public enum ErrorCode {
     COMPARE_COUNT_INVALID(HttpStatus.BAD_REQUEST),
     // 약관 요약 (BE A, v0.5 N1): 오늘 유효한 버전에 검수 완료(REVIEWED) 요약이 없음. 초안만 있어도 404
     SUMMARY_NOT_FOUND(HttpStatus.NOT_FOUND),
+    // 약관 조항 조회 (BE A): 요청한 eventCode에 맞는 조항이 없음
+    CLAUSE_NOT_FOUND(HttpStatus.NOT_FOUND),
     // 해약환급금 예시표 (BE A, v0.5 N2): 상품요약서 예시 데이터가 없는 상품 (만기형 4종)
     SURRENDER_EXAMPLE_NOT_FOUND(HttpStatus.NOT_FOUND),
     // 상품 데이터 적재 (BE A, v0.5 C3): 이미 실행 중 / 서버에 공공데이터 인증키가 없음

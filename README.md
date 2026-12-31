@@ -141,6 +141,7 @@ docker compose exec -T postgres psql -U insurance -d insurance -f - < checks/01_
 | GET | `/api/admin/customers/{customerId}` | 직원 전용. 고객 상세 (계약·청구 전체). 없으면 404 `CUSTOMER_NOT_FOUND` |
 | GET | `/api/admin/customers/{customerId}/ledger` | 직원 전용. 고객 장부 (계약별 대사 + 입금·출금 기록) |
 | GET | `/api/products/compare` | 상품 2~3개를 같은 조건으로 비교. 조건에 안 맞는 상품은 그 열만 `available: false` → `docs/product-compare.md` |
+| GET | `/api/policy-clauses` | 로그인 필요. 청구 응답의 `eventCodes`로 약관 조항 조회 → `docs/policy-clause.md` |
 
 ### 납입 플랜 (payTermPlans)
 
