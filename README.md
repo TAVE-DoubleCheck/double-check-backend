@@ -137,6 +137,9 @@ docker compose exec -T postgres psql -U insurance -d insurance -f - < checks/01_
 | GET | `/api/products/{code}/summary` | 약관 요약. **검수 완료본만** 내려주고 없으면 404 `SUMMARY_NOT_FOUND` (지금은 전부 초안이라 404) → `docs/product-summary.md` |
 | POST | `/api/admin/ingest` | 직원 전용. 상품 데이터 적재 시작 (바로 202, 실행 중이면 409 `INGEST_ALREADY_RUNNING`) → `docs/ingest-admin.md` |
 | GET | `/api/admin/ingest/logs` | 직원 전용. 적재 이력 (최신순, 페이지) |
+| GET | `/api/admin/customers` | 직원 전용. 고객 목록 (이름·이메일 검색, 계약 상태별 건수, 진행 중 청구 수) → `docs/admin-customers.md` |
+| GET | `/api/admin/customers/{customerId}` | 직원 전용. 고객 상세 (계약·청구 전체). 없으면 404 `CUSTOMER_NOT_FOUND` |
+| GET | `/api/admin/customers/{customerId}/ledger` | 직원 전용. 고객 장부 (계약별 대사 + 입금·출금 기록) |
 | GET | `/api/products/compare` | 상품 2~3개를 같은 조건으로 비교. 조건에 안 맞는 상품은 그 열만 `available: false` → `docs/product-compare.md` |
 
 ### 납입 플랜 (payTermPlans)

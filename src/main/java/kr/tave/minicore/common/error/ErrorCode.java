@@ -75,6 +75,8 @@ public enum ErrorCode {
     // 상품 데이터 적재 (BE A, v0.5 C3): 이미 실행 중 / 서버에 공공데이터 인증키가 없음
     INGEST_ALREADY_RUNNING(HttpStatus.CONFLICT),
     INGEST_NOT_CONFIGURED(HttpStatus.CONFLICT),
+    // 고객 관리 (BE A): 없는 고객, 또는 직원 계정 id
+    CUSTOMER_NOT_FOUND(HttpStatus.NOT_FOUND),
 
     // 장부 검사 (경진): 없는 검사 실행 id, 또는 검사 기록이 아직 없음
     RECONCILIATION_RUN_NOT_FOUND(HttpStatus.NOT_FOUND),
